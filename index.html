@@ -1164,6 +1164,7 @@ document.addEventListener('DOMContentLoaded',function(){var inp=document.getElem
     <div class="ni" id="nav-kitchens" onclick="go(&#39;kitchens&#39;)"><span class="ni-ico">🍳</span> إدارة المطابخ</div>
     <div class="ni" id="nav-approvals" onclick="go(&#39;approvals&#39;)"><span class="ni-ico">✅</span> الاعتمادات</div>
     <div class="ni" id="nav-factoryhub" onclick="go(&#39;factoryhub&#39;)" style="background:linear-gradient(135deg,rgba(142,68,173,.12),rgba(230,126,34,.08));border-right:3px solid #8e44ad;font-weight:800"><span class="ni-ico">🏭</span> قسم المصنع</div>
+    <div class="ni" id="nav-devguide" onclick="go(&#39;devguide&#39;)" style="background:linear-gradient(135deg,rgba(10,143,92,.12),rgba(18,96,204,.08));border-right:3px solid var(--g);font-weight:800"><span class="ni-ico">📋</span> دليل التطوير</div>
     <div class="ni" id="nav-mfgorder" onclick="go(&#39;mfgorder&#39;)"><span class="ni-ico">🏭</span> أمر التصنيع</div>
     <div class="ni" id="nav-cutting" onclick="go(&#39;cutting&#39;)"><span class="ni-ico">📐</span> Cutting List</div>
     <div class="ni" onclick="openSketchUp()" style="color:#00aaff"><span class="ni-ico">🎨</span> SketchUp <span style="font-size:9px;background:rgba(0,170,255,0.12);border:1px solid rgba(0,170,255,0.3);border-radius:4px;padding:1px 6px;margin-right:2px">FREE</span></div>
@@ -1330,6 +1331,7 @@ document.addEventListener('DOMContentLoaded',function(){var inp=document.getElem
   <div id="pg-cutting" style="display:none"></div>
   <div id="pg-factory" style="display:none"></div>
   <div id="pg-factoryhub" style="display:none"></div>
+  <div id="pg-devguide" style="display:none"></div>
   <div id="pg-factoryreports" style="display:none"></div>
   <div id="pg-dailyreports" style="display:none"></div>
 </main>
@@ -2396,35 +2398,35 @@ const PHASE_MAX_DAYS={1:3,2:7,3:3,4:30,5:14,6:7,7:3,8:28,9:5,10:5,11:5,12:3};
 const USERS={
   'صالح الجاسم':{id:'002',pin:'3891',role:'super_admin',title:'نائب المدير العام',avatar:'ص',
     permissions:{clients:{view:true,add:true,edit:true,delete:true},payments:{view:true,add:true,edit:true,delete:true},contracts:{view:true,print:true,amend:true},materials:{view:true,add:true,edit:true},manufacturing:{view:true,create:true,approve:true},invoices:{view:true,print:true,approve:true},users:{view:true,manage:true},passwords:{view:true,change:true},reports:{view:true,export:true},settings:{view:true,edit:true}},
-    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:true,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:true,manager:true,slkr:true,pinchange:true,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:true,profitreport:true,materialcost:true,measurements:true}
+    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:true,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:true,manager:true,slkr:true,pinchange:true,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:true,profitreport:true,materialcost:true,measurements:true,devguide:true}
   },
   'عيسى العيسى':{id:'001',pin:'4817',role:'manager',title:'المدير العام',avatar:'ع',
     permissions:{clients:{view:true,add:false,edit:false,delete:false},payments:{view:true,add:false,edit:false,delete:false},contracts:{view:true,print:true,amend:false},materials:{view:true,add:false,edit:false},manufacturing:{view:true,create:false,approve:true},invoices:{view:true,print:true,approve:true},users:{view:true,manage:false},passwords:{view:false,change:false},reports:{view:true,export:true},settings:{view:true,edit:false}},
-    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:true,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:true,slkr:true,pinchange:false,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:true,profitreport:true,materialcost:true,measurements:true}
+    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:true,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:true,slkr:true,pinchange:false,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:true,profitreport:true,materialcost:true,measurements:true,devguide:false}
   },
   'بشار دياب عيسى':{id:'K100',pin:'5133',role:'factory_manager',title:'مدير مصنع',avatar:'ب',
     permissions:{clients:{view:true,add:false,edit:false,delete:false,requestEdit:true},payments:{view:false,add:false,edit:false,delete:false},contracts:{view:false,print:false,amend:false},materials:{view:true,add:true,edit:true},manufacturing:{view:true,create:true,approve:false},invoices:{view:true,print:true,upload:true,approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:true,clients:true,daily:true,reports:false,team:false,alerts:true,calendar:true,ai:false,kitchens:true,approvals:false,mfgorder:true,materials:true,appliances:false,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:false,profitreport:false,materialcost:true,measurements:true}
+    access:{dashboard:true,clients:true,daily:true,reports:false,team:false,alerts:true,calendar:true,ai:false,kitchens:true,approvals:false,mfgorder:true,materials:true,appliances:false,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:true,factory:true,factoryhub:true,factoryreports:true,dailyreports:true,pricing:false,profitreport:false,materialcost:true,measurements:true,devguide:false}
   },
   'محمود':{id:'K102',pin:'2964',role:'sales',title:'مبيعات',avatar:'م',
     permissions:{clients:{view:true,add:true,edit:'own',delete:false},payments:{view:'own',add:true,edit:false,delete:false},contracts:{view:'own',print:'own',amend:false},materials:{view:true,add:false,edit:false},manufacturing:{view:'own',create:false,approve:false},invoices:{view:'own',print:'own',approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:false,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:true,profitreport:false,materialcost:false,measurements:true}
+    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:false,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:true,profitreport:false,materialcost:false,measurements:true,devguide:false}
   },
   'محمد':{id:'K101',pin:'6764',role:'sales',title:'مبيعات',avatar:'م',
     permissions:{clients:{view:true,add:true,edit:'own',delete:false},payments:{view:'own',add:true,edit:false,delete:false},contracts:{view:'own',print:'own',amend:false},materials:{view:true,add:false,edit:false},manufacturing:{view:'own',create:false,approve:false},invoices:{view:'own',print:'own',approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:false,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:true,profitreport:false,materialcost:false,measurements:true}
+    access:{dashboard:true,clients:true,daily:true,reports:true,team:true,alerts:true,calendar:true,ai:false,kitchens:true,approvals:true,mfgorder:true,materials:true,appliances:true,import:false,manager:false,slkr:false,pinchange:false,endofday:true,files:true,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:true,profitreport:false,materialcost:false,measurements:true,devguide:false}
   },
   'عامل قياس 1':{id:'M201',pin:'6097',role:'measurer',title:'فني قياسات',avatar:'📐',
     permissions:{clients:{view:true,add:false,edit:false,delete:false},payments:{view:false,add:false,edit:false,delete:false},contracts:{view:false,print:false,amend:false},materials:{view:false,add:false,edit:false},manufacturing:{view:false,create:false,approve:false},invoices:{view:false,print:false,approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true}
+    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true,devguide:false}
   },
   'عامل قياس 2':{id:'M202',pin:'4645',role:'measurer',title:'فني قياسات',avatar:'📐',
     permissions:{clients:{view:true,add:false,edit:false,delete:false},payments:{view:false,add:false,edit:false,delete:false},contracts:{view:false,print:false,amend:false},materials:{view:false,add:false,edit:false},manufacturing:{view:false,create:false,approve:false},invoices:{view:false,print:false,approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true}
+    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true,devguide:false}
   },
   'عامل قياس 3':{id:'M203',pin:'3756',role:'measurer',title:'فني قياسات',avatar:'📐',
     permissions:{clients:{view:true,add:false,edit:false,delete:false},payments:{view:false,add:false,edit:false,delete:false},contracts:{view:false,print:false,amend:false},materials:{view:false,add:false,edit:false},manufacturing:{view:false,create:false,approve:false},invoices:{view:false,print:false,approve:false},users:{view:false,manage:false},passwords:{view:false,change:false},reports:{view:false,export:false},settings:{view:false,edit:false}},
-    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true}
+    access:{dashboard:false,clients:false,daily:false,reports:false,team:false,alerts:false,calendar:false,ai:false,kitchens:false,approvals:false,mfgorder:false,materials:false,appliances:false,import:false,manager:false,slkr:false,pinchange:true,endofday:false,files:false,cutting:false,factory:false,factoryhub:false,factoryreports:false,dailyreports:false,pricing:false,profitreport:false,materialcost:false,measurements:true,devguide:false}
   }
 };
 var currentUser=null;
@@ -2452,7 +2454,7 @@ function userHasAccess(page){
 function applyRoleVisibility(){
   if(!currentUser)return;
   const u=USERS[currentUser.name];if(!u)return;
-  const map={'nav-ai':'ai','nav-team':'team','nav-import':'import','nav-materials':'materials','nav-appliances':'appliances','nav-kitchens':'kitchens','nav-approvals':'approvals','nav-mfgorder':'mfgorder','nav-reports':'reports','nav-accounting':'accounting','nav-manager':'manager','nav-slkr':'slkr','nav-cutting':'cutting','nav-factory':'factory','nav-factoryhub':'factoryhub','nav-factoryreports':'factoryreports','nav-dailyreports':'dailyreports','nav-pricing':'pricing','nav-profitreport':'profitreport'};
+  const map={'nav-ai':'ai','nav-team':'team','nav-import':'import','nav-materials':'materials','nav-appliances':'appliances','nav-kitchens':'kitchens','nav-approvals':'approvals','nav-mfgorder':'mfgorder','nav-reports':'reports','nav-accounting':'accounting','nav-manager':'manager','nav-slkr':'slkr','nav-cutting':'cutting','nav-factory':'factory','nav-factoryhub':'factoryhub','nav-devguide':'devguide','nav-factoryreports':'factoryreports','nav-dailyreports':'dailyreports','nav-pricing':'pricing','nav-profitreport':'profitreport'};
   Object.entries(map).forEach(([navId,page])=>{const el=document.getElementById(navId);if(el)el.style.display=u.access[page]?'':'none';});
   const pinNav=document.querySelector('[onclick="openPinChange()"]');
   if(pinNav)pinNav.style.display=u.access.pinchange?'':'none';
@@ -3615,7 +3617,7 @@ function go(name){
     return;
   }
   curPg=name;
-  ['dashboard','clients','daily','reports','accounting','team','alerts','calendar','ai','kitchens','approvals','mfgorder','materials','appliances','import','slkr','profile','endofday','files','cutting','factory','factoryhub','factoryreports','dailyreports','pricing','profitreport','measurements'].forEach(p=>{
+  ['dashboard','clients','daily','reports','accounting','team','alerts','calendar','ai','kitchens','approvals','mfgorder','materials','appliances','import','slkr','profile','endofday','files','cutting','factory','factoryhub','factoryreports','dailyreports','pricing','profitreport','measurements','devguide'].forEach(p=>{
     const el=document.getElementById('pg-'+p);
     if(el) el.style.display=p===name?'block':'none';
     const nav=document.getElementById('nav-'+p);
@@ -3646,6 +3648,7 @@ function go(name){
     else if(name==='cutting')renderCutting();
     else if(name==='factory')renderFactory();
     else if(name==='factoryhub')renderFactoryHub();
+    else if(name==='devguide')renderDevGuide();
     else if(name==='factoryreports')renderFactoryReports();
     else if(name==='dailyreports')renderDailyReports();
     else if(name==='measurements')renderMeasurements();
@@ -5371,6 +5374,98 @@ async function deleteClientFile(fileId,clientId){
   const okDel=await dbDeleteFile(fileId);
   if(okDel){toast('🗑️ حُذف الملف','ok');loadClientFiles(clientId);}
   else toast('⚠️ فشل الحذف','err');
+}
+
+// ═══════════════════════════════════════
+// 📋 دليل التطوير — خارطة طريق حية
+// ═══════════════════════════════════════
+const DEVG_STATUS={
+  done:{l:'✅ منجز',c:'#0a8f5c',bg:'rgba(10,143,92,.1)'},
+  pending:{l:'⏳ معلّق',c:'#c9891a',bg:'rgba(201,137,26,.1)'},
+  review:{l:'🔍 قيد المراجعة',c:'#1260cc',bg:'rgba(18,96,204,.1)'},
+  next:{l:'⏭️ التالي',c:'#8e44ad',bg:'rgba(142,68,173,.1)'}
+};
+const DEVG_CYCLE=['done','pending','review','next'];
+
+async function dbFetchDevGuide(){
+  const {data,error}=await sb.from('dev_guide').select('*').order('sort_order');
+  if(error){console.error('DB devguide:',JSON.stringify(error));return[];}
+  return data||[];
+}
+
+async function renderDevGuide(){
+  const el=document.getElementById('pg-devguide');
+  if(!el)return;
+  el.innerHTML='<div style="text-align:center;padding:40px;color:var(--mt)">⏳ جاري تحميل الدليل...</div>';
+  const items=await dbFetchDevGuide();
+  const cats=[...new Set(items.map(i=>i.category))];
+  const doneCount=items.filter(i=>i.status==='done').length;
+  const pct=items.length?Math.round(doneCount/items.length*100):0;
+  el.innerHTML=`
+  <div class="ph"><div><div class="ph-t">📋 دليل التطوير</div><div class="ph-s">خارطة طريق حية لتطوير نظام SLKR — اضغط على أي بند لتغيير حالته</div></div></div>
+  <div class="gc" style="padding:16px;margin-bottom:16px;background:rgba(10,143,92,.06);border:1px solid var(--gbd)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <span style="font-weight:700">التقدّم الإجمالي</span>
+      <span style="font-weight:800;color:var(--g);font-size:16px">${doneCount} / ${items.length} (${pct}%)</span>
+    </div>
+    <div style="height:10px;background:var(--sf2);border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--g),#0fb876);border-radius:6px;transition:width .3s"></div></div>
+  </div>
+  <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <input class="fi" id="devg-new-item" placeholder="بند جديد..." style="flex:1;min-width:200px">
+    <select class="fsl" id="devg-new-cat" style="max-width:200px"><option value="">— فئة جديدة أو اختر —</option>${cats.map(c=>`<option value="${c}">${c}</option>`).join('')}</select>
+    <input class="fi" id="devg-new-cat-txt" placeholder="أو اكتب فئة جديدة" style="max-width:180px">
+    <button class="btn-p btn-sm" onclick="addDevGuideItem()">➕ إضافة بند</button>
+  </div>
+  ${cats.map(cat=>{
+    const catItems=items.filter(i=>i.category===cat);
+    const catDone=catItems.filter(i=>i.status==='done').length;
+    return `<div class="gc" style="padding:0;margin-bottom:14px;overflow:hidden">
+      <div style="padding:12px 16px;background:var(--sf2);font-weight:800;font-size:13px;display:flex;justify-content:space-between">
+        <span>${cat}</span><span style="color:var(--mt);font-weight:600">${catDone}/${catItems.length}</span>
+      </div>
+      <div style="padding:8px">
+        ${catItems.map(i=>{
+          const st=DEVG_STATUS[i.status]||DEVG_STATUS.pending;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;margin-bottom:4px;transition:background .15s" onmouseover="this.style.background='var(--sf2)'" onmouseout="this.style.background='transparent'">
+            <span style="font-size:13px;flex:1;${i.status==='done'?'text-decoration:line-through;color:var(--mt)':''}">${i.item}</span>
+            <span onclick="cycleDevGuideStatus(${i.id},'${i.status}')" style="cursor:pointer;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:${st.bg};color:${st.c}">${st.l}</span>
+            <button onclick="deleteDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">🗑️</button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('')}
+  `;
+}
+
+async function cycleDevGuideStatus(id,curStatus){
+  const idx=DEVG_CYCLE.indexOf(curStatus);
+  const next=DEVG_CYCLE[(idx+1)%DEVG_CYCLE.length];
+  const {error}=await sb.from('dev_guide').update({status:next,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error){toast('⚠️ فشل التحديث','err');return;}
+  renderDevGuide();
+}
+
+async function addDevGuideItem(){
+  const itemTxt=document.getElementById('devg-new-item').value.trim();
+  const catSel=document.getElementById('devg-new-cat').value;
+  const catTxt=document.getElementById('devg-new-cat-txt').value.trim();
+  const cat=catTxt||catSel;
+  if(!itemTxt||!cat){toast('اكتب البند واختر أو اكتب فئة','err');return;}
+  const {data:maxRow}=await sb.from('dev_guide').select('sort_order').order('sort_order',{ascending:false}).limit(1);
+  const nextOrder=(maxRow&&maxRow[0]?maxRow[0].sort_order:0)+1;
+  const {error}=await sb.from('dev_guide').insert({category:cat,item:itemTxt,status:'pending',sort_order:nextOrder});
+  if(error){toast('⚠️ فشل الإضافة','err');console.error(error);return;}
+  toast('✅ تمت الإضافة');
+  renderDevGuide();
+}
+
+async function deleteDevGuideItem(id){
+  if(!confirm('حذف هذا البند نهائياً؟'))return;
+  const {error}=await sb.from('dev_guide').delete().eq('id',id);
+  if(error){toast('⚠️ فشل الحذف','err');return;}
+  toast('🗑️ حُذف البند');
+  renderDevGuide();
 }
 
 // ═══ المطابخ (الاعتمادات المتعددة لكل عميل) ═══
