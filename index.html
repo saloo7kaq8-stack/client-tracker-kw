@@ -5398,6 +5398,7 @@ async function renderDevGuide(){
   if(!el)return;
   el.innerHTML='<div style="text-align:center;padding:40px;color:var(--mt)">⏳ جاري تحميل الدليل...</div>';
   const items=await dbFetchDevGuide();
+  _devgCache=items;
   const cats=[...new Set(items.map(i=>i.category))];
   const doneCount=items.filter(i=>i.status==='done').length;
   const pct=items.length?Math.round(doneCount/items.length*100):0;
@@ -5426,16 +5427,45 @@ async function renderDevGuide(){
       <div style="padding:8px">
         ${catItems.map(i=>{
           const st=DEVG_STATUS[i.status]||DEVG_STATUS.pending;
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;margin-bottom:4px;transition:background .15s" onmouseover="this.style.background='var(--sf2)'" onmouseout="this.style.background='transparent'">
-            <span style="font-size:13px;flex:1;${i.status==='done'?'text-decoration:line-through;color:var(--mt)':''}">${i.item}</span>
-            <span onclick="cycleDevGuideStatus(${i.id},'${i.status}')" style="cursor:pointer;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:${st.bg};color:${st.c}">${st.l}</span>
-            <button onclick="deleteDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">🗑️</button>
+          return `<div class="devg-row" id="devg-row-${i.id}" style="padding:9px 10px;border-radius:8px;margin-bottom:4px;transition:background .15s" onmouseover="this.style.background='var(--sf2)'" onmouseout="this.style.background='transparent'">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+              <span style="font-size:13px;flex:1;${i.status==='done'?'text-decoration:line-through;color:var(--mt)':''}">${i.item}</span>
+              <span onclick="cycleDevGuideStatus(${i.id},'${i.status}')" style="cursor:pointer;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:${st.bg};color:${st.c}">${st.l}</span>
+              <button onclick="editDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">✏️</button>
+              <button onclick="deleteDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">🗑️</button>
+            </div>
+            ${i.notes?`<div style="font-size:11px;color:var(--mt);margin-top:4px;padding-right:2px">📝 ${i.notes}</div>`:''}
           </div>`;
         }).join('')}
       </div>
     </div>`;
   }).join('')}
   `;
+}
+
+let _devgCache=[];
+async function editDevGuideItem(id){
+  if(!_devgCache.length)_devgCache=await dbFetchDevGuide();
+  const row=_devgCache.find(x=>x.id===id);
+  const el=document.getElementById('devg-row-'+id);
+  if(!el||!row)return;
+  el.innerHTML=`
+    <input class="fi" id="devg-edit-item-${id}" value="${(row.item||'').replace(/"/g,'&quot;')}" style="width:100%;margin-bottom:6px;font-size:13px">
+    <textarea class="fta" id="devg-edit-notes-${id}" placeholder="ملاحظات إضافية (اختياري)" rows="2" style="width:100%;margin-bottom:6px;font-size:12px">${row.notes||''}</textarea>
+    <div style="display:flex;gap:6px;justify-content:flex-end">
+      <button class="btn-ghost btn-sm" onclick="renderDevGuide()">إلغاء</button>
+      <button class="btn-p btn-sm" onclick="saveDevItemEdit(${id})">💾 حفظ</button>
+    </div>`;
+}
+
+async function saveDevItemEdit(id){
+  const itemTxt=document.getElementById('devg-edit-item-'+id).value.trim();
+  const notesTxt=document.getElementById('devg-edit-notes-'+id).value.trim();
+  if(!itemTxt){toast('اكتب نص البند','err');return;}
+  const {error}=await sb.from('dev_guide').update({item:itemTxt,notes:notesTxt||null,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
+  toast('✅ تم التحديث');
+  renderDevGuide();
 }
 
 async function cycleDevGuideStatus(id,curStatus){
