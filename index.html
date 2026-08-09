@@ -5425,11 +5425,16 @@ async function renderDevGuide(){
         <span>${cat}</span><span style="color:var(--mt);font-weight:600">${catDone}/${catItems.length}</span>
       </div>
       <div style="padding:8px">
-        ${catItems.map(i=>{
+        ${catItems.map((i,idx)=>{
           const st=DEVG_STATUS[i.status]||DEVG_STATUS.pending;
           return `<div class="devg-row" id="devg-row-${i.id}" style="padding:9px 10px;border-radius:8px;margin-bottom:4px;transition:background .15s" onmouseover="this.style.background='var(--sf2)'" onmouseout="this.style.background='transparent'">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;flex-direction:column;gap:0">
+                <button onclick="moveDevGuideItem(${i.id},'up')" ${idx===0?'disabled style="opacity:.25"':''} style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:10px;padding:0;line-height:1">▲</button>
+                <button onclick="moveDevGuideItem(${i.id},'down')" ${idx===catItems.length-1?'disabled style="opacity:.25"':''} style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:10px;padding:0;line-height:1">▼</button>
+              </div>
               <span style="font-size:13px;flex:1;${i.status==='done'?'text-decoration:line-through;color:var(--mt)':''}">${i.item}</span>
+              ${i.client_id?`<button onclick="viewClient(${i.client_id})" class="btn-ghost btn-sm" style="white-space:nowrap;font-size:11px;padding:3px 8px">👤 فتح الملف</button>`:''}
               <span onclick="cycleDevGuideStatus(${i.id},'${i.status}')" style="cursor:pointer;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:${st.bg};color:${st.c}">${st.l}</span>
               <button onclick="editDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">✏️</button>
               <button onclick="deleteDevGuideItem(${i.id})" style="background:none;border:none;color:var(--mt);cursor:pointer;font-size:13px;padding:2px 6px">🗑️</button>
@@ -5465,6 +5470,21 @@ async function saveDevItemEdit(id){
   const {error}=await sb.from('dev_guide').update({item:itemTxt,notes:notesTxt||null,updated_at:new Date().toISOString()}).eq('id',id);
   if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
   toast('✅ تم التحديث');
+  renderDevGuide();
+}
+
+async function moveDevGuideItem(id,dir){
+  if(!_devgCache.length)_devgCache=await dbFetchDevGuide();
+  const item=_devgCache.find(x=>x.id===id);
+  if(!item)return;
+  const siblings=_devgCache.filter(x=>x.category===item.category).sort((a,b)=>a.sort_order-b.sort_order);
+  const idx=siblings.findIndex(x=>x.id===id);
+  const swapIdx=dir==='up'?idx-1:idx+1;
+  if(swapIdx<0||swapIdx>=siblings.length)return;
+  const other=siblings[swapIdx];
+  const a=item.sort_order,b=other.sort_order;
+  await sb.from('dev_guide').update({sort_order:b}).eq('id',item.id);
+  await sb.from('dev_guide').update({sort_order:a}).eq('id',other.id);
   renderDevGuide();
 }
 
