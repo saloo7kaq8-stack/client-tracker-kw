@@ -5534,7 +5534,10 @@ async function loadClientKitchens(clientId){
   if(!el)return;
   const rows=await dbFetchKitchens(clientId);
   if(!rows.length){
-    el.innerHTML='<div style="color:var(--mt);font-size:12px;text-align:center;padding:20px">لا توجد اعتمادات مسجّلة لهذا العميل بعد</div>';
+    el.innerHTML=`<div style="text-align:center;padding:24px">
+      <div style="color:var(--mt);font-size:12px;margin-bottom:12px">لا توجد اعتمادات مسجّلة لهذا العميل بعد</div>
+      <button class="btn-p btn-sm" onclick="addNewKitchen(${clientId})">➕ إضافة أول اعتماد</button>
+    </div>`;
     return;
   }
   const totalContract=rows.reduce((s,r)=>s+(+r.contract||0),0);
@@ -5548,11 +5551,37 @@ async function loadClientKitchens(clientId){
         <div><div style="font-size:11px;color:var(--mt)">المتبقي</div><div style="font-size:18px;font-weight:800;color:var(--re)">${(totalContract-totalCollected).toFixed(3)} د.ك</div></div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
       ${rows.map(r=>`<button class="doc-tab kit-sub-tab ${r.kitchen_no===1?'active':''}" onclick="showKitTab(${clientId},${r.id},this)">اعتماد ${r.kitchen_no}</button>`).join('')}
+      <button class="btn-ghost btn-sm" onclick="addNewKitchen(${clientId})" style="color:var(--g);border-color:var(--gbd)">➕ اعتماد جديد</button>
     </div>
     ${rows.map((r,i)=>renderKitCard(r,clientId,i===0)).join('')}
   `;
+}
+
+async function addNewKitchen(clientId){
+  const rows=await dbFetchKitchens(clientId);
+  const nextNo=(rows.length?Math.max(...rows.map(r=>r.kitchen_no)):0)+1;
+  const c=clients.find(x=>x.id===clientId);
+  const {error}=await sb.from('kitchens').insert({
+    client_id:clientId,kitchen_no:nextNo,contract:0,appliances:0,collected:0,pay1:0,pay2:0,pay3:0,
+    phase:1,stage:'تواصل أولي',site:'غير جاهز',pay_status:'غير مدفوع',status:'قيد التجهيز',units:1,
+    client_phone:c?c.phone:''
+  });
+  if(error){toast('⚠️ فشل إضافة الاعتماد','err');console.error(error);return;}
+  addAuditLog('kitchen_add','🍳 إضافة اعتماد جديد #'+nextNo+' لـ '+(c?c.name:''),clientId);
+  toast('✅ تمت إضافة اعتماد '+nextNo);
+  loadClientKitchens(clientId);
+}
+
+async function deleteKitchen(kitId,clientId,kitNo){
+  if(!confirm('حذف اعتماد رقم '+kitNo+' نهائياً؟ هذا الإجراء لا يمكن التراجع عنه.'))return;
+  const {error}=await sb.from('kitchens').delete().eq('id',kitId);
+  if(error){toast('⚠️ فشل الحذف','err');console.error(error);return;}
+  const c=clients.find(x=>x.id===clientId);
+  addAuditLog('kitchen_delete','🗑️ حذف اعتماد #'+kitNo+' من '+(c?c.name:''),clientId);
+  toast('🗑️ حُذف الاعتماد');
+  loadClientKitchens(clientId);
 }
 
 function showKitTab(clientId,kitId,btn){
@@ -5589,6 +5618,7 @@ function renderKitCard(r,clientId,visible){
     </div>
     <div><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات</div><textarea class="fta" id="kit-notes-${r.id}" rows="2">${r.notes||''}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn-ghost btn-sm" onclick="deleteKitchen(${r.id},${clientId},${r.kitchen_no})" style="color:var(--re);border-color:var(--re)">🗑️ حذف الاعتماد</button>
       <button class="btn-p btn-sm" onclick="saveKitCard(${r.id},${clientId})">💾 حفظ هذا الاعتماد</button>
     </div>
   </div>`;
