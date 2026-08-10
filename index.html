@@ -5584,6 +5584,54 @@ async function deleteKitchen(kitId,clientId,kitNo){
   loadClientKitchens(clientId);
 }
 
+async function printSingleKitchen(kitId,clientId){
+  const {data,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(error||!data){toast('⚠️ تعذّر جلب بيانات الاعتماد','err');return;}
+  const c=clients.find(x=>x.id===clientId);
+  const r=data;
+  const paid=(+r.pay1||0)+(+r.pay2||0)+(+r.pay3||0);
+  const remaining=(+r.contract||0)-paid;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+  <title>اعتماد رقم ${r.kitchen_no} — ${c?c.name:''}</title>
+  <style>
+    body{font-family:'Tahoma',Arial,sans-serif;padding:30px;color:#222}
+    .hdr{text-align:center;border-bottom:3px solid #b8860b;padding-bottom:14px;margin-bottom:20px}
+    .hdr h1{margin:0;font-size:22px;color:#8B6914}
+    .hdr p{margin:4px 0;font-size:12px;color:#666}
+    .stitle{background:#f5e9cf;padding:6px 12px;font-weight:800;font-size:13px;margin:16px 0 8px;border-right:4px solid #b8860b}
+    table{width:100%;border-collapse:collapse;margin-bottom:10px}
+    th,td{border:1px solid #ddd;padding:8px;font-size:12px;text-align:center}
+    th{background:#faf3e5}
+    .notes{border:1px solid #ddd;padding:10px;min-height:50px;font-size:12px;border-radius:6px}
+    .sig{display:flex;justify-content:space-between;margin-top:40px}
+    .sig div{width:45%;text-align:center;border-top:1px solid #999;padding-top:6px;font-size:12px}
+    @media print{body{padding:10px}}
+  </style></head><body>
+  <div class="hdr">
+    <h1>مطابخ العيسى — SLKR</h1>
+    <p>اعتماد رقم ${r.kitchen_no} — ${c?c.name:''}</p>
+    <p>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-KW')}</p>
+  </div>
+  <div class="stitle">بيانات العميل</div>
+  <table><tr><th>الاسم</th><th>الهاتف</th><th>رقم الاعتماد</th></tr>
+  <tr><td>${c?c.name:''}</td><td dir="ltr">${r.client_phone||(c?c.phone:'')}</td><td>${r.kitchen_no}</td></tr></table>
+  <div class="stitle">التفاصيل المالية — بالدينار الكويتي</div>
+  <table><tr><th>قيمة العقد</th><th>الأجهزة</th><th>المحصّل</th><th>المتبقي</th></tr>
+  <tr><td style="font-weight:800">${(+r.contract||0).toFixed(3)}</td><td>${(+r.appliances||0).toFixed(3)}</td><td style="font-weight:800;color:#1a7a3a">${paid.toFixed(3)}</td><td style="font-weight:800;color:#c0392b">${remaining.toFixed(3)}</td></tr></table>
+  <div class="stitle">الدفعات</div>
+  <table><tr><th>دفعة 1</th><th>دفعة 2</th><th>دفعة 3</th></tr>
+  <tr><td>${(+r.pay1||0).toFixed(3)}</td><td>${(+r.pay2||0).toFixed(3)}</td><td>${(+r.pay3||0).toFixed(3)}</td></tr></table>
+  <div class="stitle">الحالة</div>
+  <table><tr><th>المرحلة</th><th>جاهزية الموقع</th><th>عدد المطابخ</th></tr>
+  <tr><td>${r.stage||'—'}</td><td>${r.site||'—'}</td><td>${r.units||1}</td></tr></table>
+  ${r.notes?`<div class="stitle">ملاحظات</div><div class="notes">${r.notes}</div>`:''}
+  <div class="sig"><div>توقيع العميل</div><div>توقيع المسؤول</div></div>
+  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
+  </body></html>`);
+  w.document.close();
+}
+
 function showKitTab(clientId,kitId,btn){
   document.querySelectorAll('#kitchens-list-'+clientId+' .kit-sub-tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
@@ -5618,6 +5666,7 @@ function renderKitCard(r,clientId,visible){
     </div>
     <div><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات</div><textarea class="fta" id="kit-notes-${r.id}" rows="2">${r.notes||''}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn-ghost btn-sm" onclick="printSingleKitchen(${r.id},${clientId})">🖨️ طباعة هذا الاعتماد</button>
       <button class="btn-ghost btn-sm" onclick="deleteKitchen(${r.id},${clientId},${r.kitchen_no})" style="color:var(--re);border-color:var(--re)">🗑️ حذف الاعتماد</button>
       <button class="btn-p btn-sm" onclick="saveKitCard(${r.id},${clientId})">💾 حفظ هذا الاعتماد</button>
     </div>
