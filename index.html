@@ -5625,6 +5625,14 @@ async function printSingleKitchen(kitId,clientId){
   <div class="stitle">الحالة</div>
   <table><tr><th>المرحلة</th><th>جاهزية الموقع</th><th>عدد المطابخ</th></tr>
   <tr><td>${r.stage||'—'}</td><td>${r.site||'—'}</td><td>${r.units||1}</td></tr></table>
+  ${(r.mats&&r.mats.length)?`<div class="stitle">المواد المختارة</div>
+  <table><tr><th>المادة</th><th>الكمية</th><th>الوحدة</th><th>الإجمالي</th></tr>
+  ${r.mats.map(m=>`<tr><td>${m.name}</td><td>${m.qty}</td><td>${m.unit}</td><td>${(+m.total||0).toFixed(3)}</td></tr>`).join('')}
+  <tr style="background:#faf3e5"><td colspan="3" style="font-weight:800">الإجمالي</td><td style="font-weight:800">${r.mats.reduce((s,m)=>s+(+m.total||0),0).toFixed(3)} د.ك</td></tr></table>`:''}
+  ${(r.appl&&r.appl.length)?`<div class="stitle">الأجهزة المختارة</div>
+  <table><tr><th>الجهاز</th><th>الماركة</th><th>الكمية</th><th>الإجمالي</th></tr>
+  ${r.appl.map(a=>`<tr><td>${a.name}</td><td>${a.brand||'—'}</td><td>${a.qty}</td><td>${(+a.total||0).toFixed(3)}</td></tr>`).join('')}
+  <tr style="background:#faf3e5"><td colspan="3" style="font-weight:800">الإجمالي</td><td style="font-weight:800">${r.appl.reduce((s,a)=>s+(+a.total||0),0).toFixed(3)} د.ك</td></tr></table>`:''}
   ${r.notes?`<div class="stitle">ملاحظات</div><div class="notes">${r.notes}</div>`:''}
   <div class="sig"><div>توقيع العميل</div><div>توقيع المسؤول</div></div>
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
@@ -5643,6 +5651,9 @@ function showKitTab(clientId,kitId,btn){
 function renderKitCard(r,clientId,visible){
   const paid=(+r.pay1||0)+(+r.pay2||0)+(+r.pay3||0);
   const remaining=(+r.contract||0)-paid;
+  const mats=r.mats||[]; const appl=r.appl||[];
+  const matsTotal=mats.reduce((s,m)=>s+(+m.total||0),0);
+  const applTotal=appl.reduce((s,a)=>s+(+a.total||0),0);
   return `<div class="gc kit-card" id="kit-card-${r.id}" style="padding:16px;margin-bottom:14px;${visible?'':'display:none'}">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <div style="font-size:14px;font-weight:800;color:var(--accent)">🍳 اعتماد رقم ${r.kitchen_no}</div>
@@ -5663,6 +5674,20 @@ function renderKitCard(r,clientId,visible){
     <div style="display:flex;justify-content:space-between;padding:10px 14px;background:var(--sf2);border-radius:8px;margin-bottom:10px;font-size:13px">
       <span>محصّل: <b style="color:var(--g)">${paid.toFixed(3)} د.ك</b></span>
       <span>متبقي: <b style="color:var(--re)">${remaining.toFixed(3)} د.ك</b></span>
+    </div>
+    <div style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:12px;font-weight:700">📦 المواد المختارة لهذا الاعتماد</span>
+        <button class="btn-ghost btn-sm" onclick="openMatCartForKitchen(${r.id},'${(clients.find(x=>x.id===clientId)||{}).name||''}')">🛒 اختيار مواد</button>
+      </div>
+      ${mats.length?`<div style="font-size:11px;color:var(--mt)">${mats.length} مادة — إجمالي ${matsTotal.toFixed(3)} د.ك</div>`:`<div style="font-size:11px;color:var(--mt)">لا توجد مواد مختارة بعد</div>`}
+    </div>
+    <div style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:12px;font-weight:700">🏪 الأجهزة المختارة لهذا الاعتماد</span>
+        <button class="btn-ghost btn-sm" onclick="openApplCartForKitchen(${r.id},'${(clients.find(x=>x.id===clientId)||{}).name||''}')">🛒 اختيار أجهزة</button>
+      </div>
+      ${appl.length?`<div style="font-size:11px;color:var(--mt)">${appl.length} جهاز — إجمالي ${applTotal.toFixed(3)} د.ك</div>`:`<div style="font-size:11px;color:var(--mt)">لا توجد أجهزة مختارة بعد</div>`}
     </div>
     <div><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات</div><textarea class="fta" id="kit-notes-${r.id}" rows="2">${r.notes||''}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
@@ -9875,7 +9900,7 @@ function renderMaterials(){
   <div style="display:flex;gap:8px"><button class="btn-p" onclick="addMat()">＋ مادة جديدة</button><button class="btn-ghost" onclick="openPriceUpdate()" style="color:var(--am);border-color:var(--ambd)">💰 تحديث الأسعار</button></div></div>
   <div class="tb" style="margin-bottom:14px"><div class="sw"><span class="s-ico">🔍</span><input placeholder="بحث بالاسم أو الكود..." value="${matSrch}" oninput="matSrch=this.value;renderMaterials()"></div>
   <select class="fb" style="cursor:pointer" onchange="matCF=this.value;renderMaterials()"><option value="all">كل الفئات (${STORE.length})</option>${cats.map(c=>`<option value="${c}" ${matCF===c?'selected':''}>${c}</option>`).join('')}</select></div>
-  <div class="gc" style="padding:14px;margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px;font-weight:700">🛒 اختيار مواد لعميل:</span><select class="fsl" id="mat-cl" style="max-width:250px"><option value="">— اختر العميل —</option>${clients.filter(c=>c.status!=='منتهي').map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select><button class="btn-p btn-sm" onclick="openMatCart()">🛒 فتح السلة</button></div></div>
+  <div class="gc" style="padding:14px;margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px;font-weight:700">🛒 اختيار مواد لعميل:</span><select class="fsl" id="mat-cl" style="max-width:220px" onchange="populateKitSelector('mat-cl','mat-kit')"><option value="">— اختر العميل —</option>${clients.filter(c=>c.status!=='منتهي').map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select><select class="fsl" id="mat-kit" style="max-width:160px"><option value="">— اختر الاعتماد —</option></select><button class="btn-p btn-sm" onclick="openMatCart()">🛒 فتح السلة</button></div></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">${(matCF==='all'?cats:[matCF]).map(cat=>{const items=fl.filter(m=>m.c===cat);if(!items.length)return'';return`<div class="gc" style="padding:16px${cat==='ستوك المصنع'||cat==='مخزون نجمة آسيا'?';border:2px solid #e67e22;background:rgba(230,126,34,.06)':''}"><div style="font-size:14px;font-weight:700;color:${cat==='ستوك المصنع'||cat==='مخزون نجمة آسيا'?'#e67e22':'var(--accent)'};margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid ${cat==='ستوك المصنع'||cat==='مخزون نجمة آسيا'?'rgba(230,126,34,.3)':'rgba(18,96,204,.15)'}">📦 ${cat} ${cat==='ستوك المصنع'||cat==='مخزون نجمة آسيا'?'<span style="font-size:9px;background:#e67e22;color:#fff;padding:1px 6px;border-radius:8px;margin-right:4px">من الإكسل</span>':''}<span class="badge bg-b" style="font-size:10px">${items.length}</span></div><div style="max-height:350px;overflow-y:auto">${items.map(m=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid ${m.src==='xl'?'rgba(230,126,34,.15)':'rgba(130,185,255,.1)'}${m.src==='xl'?';background:rgba(230,126,34,.04)':''}"><div><div style="font-size:12px;font-weight:600;color:${m.src==='xl'?'#d35400':'var(--tx)'}">${m.n}</div><div style="font-size:9px;color:var(--mt)">${m.id}${m.sup?' · 🏪 '+m.sup:''}${m.upd?' · 📅 '+m.upd:''}</div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge bg-gr" style="font-size:10px">${m.u}</span>${m.p>0?`<span style="font-size:12px;font-weight:700;color:#0a8f5c">${m.p.toFixed(3)} د.ك</span>`:'<span style="font-size:10px;color:var(--re)">بدون سعر</span>'}</div></div>`).join('')}</div></div>`;}).join('')}</div>
   ${fl.length===0?'<div class="empty"><div class="empty-ico">🔍</div><div>لا توجد نتائج</div></div>':''}`;
 }
@@ -9926,30 +9951,47 @@ function savePrices(){
 
 // ── سلة المواد للعميل ──
 function openMatCartFor(clientId){
-  // set client select and open cart
-  setTimeout(()=>{
+  setTimeout(async ()=>{
     const sel=document.getElementById('mat-cl');
     if(sel)sel.value=clientId;
-    openMatCart();
+    await populateKitSelector('mat-cl','mat-kit');
   },100);
   go('materials');
 }
 
+async function populateKitSelector(clientSelId, kitSelId){
+  const cid=document.getElementById(clientSelId)?.value;
+  const kitSel=document.getElementById(kitSelId);
+  if(!kitSel)return;
+  kitSel.innerHTML='<option value="">— اختر الاعتماد —</option>';
+  if(!cid)return;
+  const rows=await dbFetchKitchens(+cid);
+  if(!rows.length){kitSel.innerHTML='<option value="">لا توجد اعتمادات</option>';return;}
+  kitSel.innerHTML='<option value="">— اختر الاعتماد —</option>'+rows.map(r=>`<option value="${r.id}">اعتماد ${r.kitchen_no} (${(+r.contract||0).toFixed(0)} د.ك)</option>`).join('');
+}
+
 function openMatCart(){
   const cid=document.getElementById('mat-cl')?.value;if(!cid){toast('اختر عميل','err');return;}
+  const kid=document.getElementById('mat-kit')?.value;if(!kid){toast('اختر الاعتماد','err');return;}
   const c=clients.find(x=>x.id===+cid);if(!c)return;
-  const ex=c._mats||[];const cats=[...new Set(STORE.map(m=>m.c))];
+  openMatCartForKitchen(+kid,c.name);
+}
+
+async function openMatCartForKitchen(kitId,clientName){
+  const {data:kr,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(error||!kr){toast('⚠️ تعذّر جلب بيانات الاعتماد','err');return;}
+  const ex=kr.mats||[];const cats=[...new Set(STORE.map(m=>m.c))];
   let ov=document.getElementById('ov-cart');
   if(!ov){ov=document.createElement('div');ov.className='ov';ov.id='ov-cart';ov.onclick=e=>{if(e.target===ov)ov.classList.remove('open')};const m=document.createElement('div');m.className='modal';m.id='mod-cart';m.style.maxWidth='850px';ov.appendChild(m);document.body.appendChild(ov);}
   document.getElementById('mod-cart').innerHTML=`
-  <div class="m-hdr"><div class="m-title">🛒 سلة مواد — ${c.name}</div><button class="m-close" onclick="document.getElementById('ov-cart').classList.remove('open')">✕</button></div>
+  <div class="m-hdr"><div class="m-title">🛒 سلة مواد — ${clientName} (اعتماد ${kr.kitchen_no})</div><button class="m-close" onclick="document.getElementById('ov-cart').classList.remove('open')">✕</button></div>
   <div class="m-body">
   <div style="margin-bottom:8px;display:flex;gap:5px;flex-wrap:wrap"><button class="fb on" onclick="fcart('all',this)">الكل</button>${cats.map(ct=>`<button class="fb" onclick="fcart('${ct}',this)">${ct}</button>`).join('')}</div>
   <div style="max-height:420px;overflow-y:auto"><table style="width:100%;border-collapse:collapse"><thead><tr style="background:rgba(198,226,255,.5);position:sticky;top:0"><th style="padding:6px;font-size:10px;width:30px">✓</th><th style="padding:6px;font-size:10px;text-align:right">المادة</th><th style="padding:6px;font-size:10px">الفئة</th><th style="padding:6px;font-size:10px;width:70px">الكمية</th><th style="padding:6px;font-size:10px">الوحدة</th><th style="padding:6px;font-size:10px">السعر</th><th style="padding:6px;font-size:10px">المورد</th></tr></thead><tbody>
   ${STORE.map((m,i)=>{const e=ex.find(x=>x.id===m.id);return`<tr class="cr" data-c="${m.c}" style="border-bottom:1px solid rgba(130,185,255,.1)"><td style="padding:5px;text-align:center"><input type="checkbox" id="ck${i}" ${e?'checked':''} onchange="utot()"></td><td style="padding:5px;font-size:12px;font-weight:500">${m.n}</td><td style="padding:5px;font-size:10px;color:var(--mt)">${m.c}</td><td style="padding:5px"><input class="fi" id="qq${i}" type="number" min="0" style="width:60px;padding:3px;font-size:12px;text-align:center" value="${e?e.qty:''}" oninput="utot()"></td><td style="padding:5px;font-size:11px">${m.u}</td><td style="padding:5px;font-size:11px;color:var(--g);font-weight:600">${m.p>0?m.p.toFixed(3):'—'}</td><td style="padding:5px;font-size:10px;color:var(--mt)">${m.sup||''}</td></tr>`;}).join('')}
   </tbody></table></div>
   <div id="tbar" style="margin-top:8px;padding:10px;background:rgba(10,143,92,.08);border:1px solid var(--gbd);border-radius:8px;display:flex;justify-content:space-between"><span style="font-weight:700;color:var(--g)">الإجمالي التقديري:</span><span id="tval" style="font-size:16px;font-weight:700;color:var(--g)">0.000 د.ك</span></div>
-  </div><div class="m-ftr"><button class="btn-c" onclick="document.getElementById('ov-cart').classList.remove('open')">إلغاء</button><button class="btn-sv" onclick="saveCart(${c.id})">💾 حفظ المواد المختارة</button></div>`;
+  </div><div class="m-ftr"><button class="btn-c" onclick="document.getElementById('ov-cart').classList.remove('open')">إلغاء</button><button class="btn-sv" onclick="saveCart(${kitId})">💾 حفظ المواد المختارة</button></div>`;
   ov.classList.add('open');setTimeout(utot,50);
 }
 
@@ -9957,41 +9999,47 @@ function fcart(cat,btn){document.querySelectorAll('.cr').forEach(el=>el.style.di
 
 function utot(){let t=0,n=0;STORE.forEach((m,i)=>{const ck=document.getElementById('ck'+i)?.checked;const q=+(document.getElementById('qq'+i)?.value)||0;if(ck&&q>0){t+=q*m.p;n++;}});const el=document.getElementById('tval');if(el)el.textContent=t.toFixed(3)+' د.ك ('+n+' مادة)';}
 
-function saveCart(id){
+async function saveCart(kitId){
   const mats=[];STORE.forEach((m,i)=>{const ck=document.getElementById('ck'+i)?.checked;const q=+(document.getElementById('qq'+i)?.value)||0;if(ck&&q>0)mats.push({id:m.id,name:m.n,category:m.c,qty:q,unit:m.u,price:m.p,total:q*m.p,supplier:m.sup||''});});
-  const idx=clients.findIndex(x=>x.id===id);if(idx<0)return;
-  clients[idx]._mats=mats;
-  if(typeof dbUpdateClient==='function')dbUpdateClient(id,clients[idx]);
-  addAuditLog('materials','📦 حُدثت مواد '+clients[idx].name+' ('+mats.length+' مادة)',id);
+  const {error}=await sb.from('kitchens').update({mats}).eq('id',kitId);
+  if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
+  addAuditLog('materials','📦 حُدثت مواد اعتماد #'+kitId+' ('+mats.length+' مادة)');
   document.getElementById('ov-cart')?.classList.remove('open');
-  toast('✅ تم حفظ '+mats.length+' مادة لـ '+clients[idx].name);
+  toast('✅ تم حفظ '+mats.length+' مادة لهذا الاعتماد');
 }
 
-// ── سلة الأجهزة للعميل (نفس آلية سلة المواد) ──
+// ── سلة الأجهزة لاعتماد محدد (نفس آلية سلة المواد) ──
 function openApplCartFor(clientId){
-  setTimeout(()=>{
+  setTimeout(async ()=>{
     const sel=document.getElementById('appl-cl');
     if(sel)sel.value=clientId;
-    openApplCart();
+    await populateKitSelector('appl-cl','appl-kit');
   },100);
   go('appliances');
 }
 
 function openApplCart(){
   const cid=document.getElementById('appl-cl')?.value;if(!cid){toast('اختر عميل','err');return;}
+  const kid=document.getElementById('appl-kit')?.value;if(!kid){toast('اختر الاعتماد','err');return;}
   const c=clients.find(x=>x.id===+cid);if(!c)return;
-  const ex=c._appl||[];const cats=[...new Set(APPLIANCES.map(a=>a.c))];
+  openApplCartForKitchen(+kid,c.name);
+}
+
+async function openApplCartForKitchen(kitId,clientName){
+  const {data:kr,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(error||!kr){toast('⚠️ تعذّر جلب بيانات الاعتماد','err');return;}
+  const ex=kr.appl||[];const cats=[...new Set(APPLIANCES.map(a=>a.c))];
   let ov=document.getElementById('ov-applcart');
   if(!ov){ov=document.createElement('div');ov.className='ov';ov.id='ov-applcart';ov.onclick=e=>{if(e.target===ov)ov.classList.remove('open')};const m=document.createElement('div');m.className='modal';m.id='mod-applcart';m.style.maxWidth='850px';ov.appendChild(m);document.body.appendChild(ov);}
   document.getElementById('mod-applcart').innerHTML=`
-  <div class="m-hdr"><div class="m-title">🏪 سلة أجهزة — ${c.name}</div><button class="m-close" onclick="document.getElementById('ov-applcart').classList.remove('open')">✕</button></div>
+  <div class="m-hdr"><div class="m-title">🏪 سلة أجهزة — ${clientName} (اعتماد ${kr.kitchen_no})</div><button class="m-close" onclick="document.getElementById('ov-applcart').classList.remove('open')">✕</button></div>
   <div class="m-body">
   <div style="margin-bottom:8px;display:flex;gap:5px;flex-wrap:wrap"><button class="fb on" onclick="fApplCart('all',this)">الكل</button>${cats.map(ct=>`<button class="fb" onclick="fApplCart('${ct}',this)">${ct}</button>`).join('')}</div>
   <div style="max-height:420px;overflow-y:auto"><table style="width:100%;border-collapse:collapse"><thead><tr style="background:rgba(198,226,255,.5);position:sticky;top:0"><th style="padding:6px;font-size:10px;width:30px">✓</th><th style="padding:6px;font-size:10px;text-align:right">الجهاز</th><th style="padding:6px;font-size:10px">الفئة</th><th style="padding:6px;font-size:10px;width:70px">الكمية</th><th style="padding:6px;font-size:10px">السعر</th><th style="padding:6px;font-size:10px">الماركة</th></tr></thead><tbody>
   ${APPLIANCES.map((a,i)=>{const e=ex.find(x=>x.id===a.id);return`<tr class="acr" data-c="${a.c}" style="border-bottom:1px solid rgba(130,185,255,.1)"><td style="padding:5px;text-align:center"><input type="checkbox" id="ack${i}" ${e?'checked':''} onchange="uApplTot()"></td><td style="padding:5px;font-size:12px;font-weight:500">${a.img||''} ${a.n}</td><td style="padding:5px;font-size:10px;color:var(--mt)">${a.c}</td><td style="padding:5px"><input class="fi" id="aqq${i}" type="number" min="0" style="width:60px;padding:3px;font-size:12px;text-align:center" value="${e?e.qty:1}" oninput="uApplTot()"></td><td style="padding:5px;font-size:11px;color:var(--g);font-weight:600">${a.p>0?a.p.toFixed(3):'—'}</td><td style="padding:5px;font-size:10px;color:var(--mt)">${a.brand||''}</td></tr>`;}).join('')}
   </tbody></table></div>
   <div id="atbar" style="margin-top:8px;padding:10px;background:rgba(18,96,204,.08);border:1px solid var(--bd);border-radius:8px;display:flex;justify-content:space-between"><span style="font-weight:700;color:var(--accent)">الإجمالي التقديري:</span><span id="atval" style="font-size:16px;font-weight:700;color:var(--accent)">0.000 د.ك</span></div>
-  </div><div class="m-ftr"><button class="btn-c" onclick="document.getElementById('ov-applcart').classList.remove('open')">إلغاء</button><button class="btn-sv" onclick="saveApplCart(${c.id})">💾 حفظ الأجهزة المختارة</button></div>`;
+  </div><div class="m-ftr"><button class="btn-c" onclick="document.getElementById('ov-applcart').classList.remove('open')">إلغاء</button><button class="btn-sv" onclick="saveApplCart(${kitId})">💾 حفظ الأجهزة المختارة</button></div>`;
   ov.classList.add('open');setTimeout(uApplTot,50);
 }
 
@@ -9999,14 +10047,13 @@ function fApplCart(cat,btn){document.querySelectorAll('.acr').forEach(el=>el.sty
 
 function uApplTot(){let t=0,n=0;APPLIANCES.forEach((a,i)=>{const ck=document.getElementById('ack'+i)?.checked;const q=+(document.getElementById('aqq'+i)?.value)||0;if(ck&&q>0){t+=q*a.p;n++;}});const el=document.getElementById('atval');if(el)el.textContent=t.toFixed(3)+' د.ك ('+n+' جهاز)';}
 
-function saveApplCart(id){
+async function saveApplCart(kitId){
   const appl=[];APPLIANCES.forEach((a,i)=>{const ck=document.getElementById('ack'+i)?.checked;const q=+(document.getElementById('aqq'+i)?.value)||0;if(ck&&q>0)appl.push({id:a.id,name:a.n,category:a.c,qty:q,price:a.p,total:q*a.p,brand:a.brand||''});});
-  const idx=clients.findIndex(x=>x.id===id);if(idx<0)return;
-  clients[idx]._appl=appl;
-  if(typeof dbUpdateClient==='function')dbUpdateClient(id,clients[idx]);
-  addAuditLog('appliances','🏪 حُدثت أجهزة '+clients[idx].name+' ('+appl.length+' جهاز)',id);
+  const {error}=await sb.from('kitchens').update({appl}).eq('id',kitId);
+  if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
+  addAuditLog('appliances','🏪 حُدثت أجهزة اعتماد #'+kitId+' ('+appl.length+' جهاز)');
   document.getElementById('ov-applcart')?.classList.remove('open');
-  toast('✅ تم حفظ '+appl.length+' جهاز لـ '+clients[idx].name);
+  toast('✅ تم حفظ '+appl.length+' جهاز لهذا الاعتماد');
 }
 
 // ══════════════════════════════════════
@@ -10078,7 +10125,7 @@ function renderAppliances(){
   document.getElementById('pg-appliances').innerHTML=`
   <div class="ph"><div><div class="ph-t">🏪 ستور أجهزة المعرض</div><div class="ph-s">${APPLIANCES.length} جهاز في ${cats.length} فئة — ${priced} مسعّر، ${inStock} متوفر بالمخزن</div></div>
   <div style="display:flex;gap:8px"><button class="btn-p" onclick="addAppliance()">＋ جهاز جديد</button><button class="btn-ghost" onclick="openAppPriceUpdate()" style="color:var(--am);border-color:var(--ambd)">💰 تحديث الأسعار</button></div></div>
-  <div class="gc" style="padding:14px;margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px;font-weight:700">🏪 اختيار أجهزة لعميل:</span><select class="fsl" id="appl-cl" style="max-width:250px"><option value="">— اختر العميل —</option>${clients.filter(c=>c.status!=='منتهي').map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select><button class="btn-p btn-sm" onclick="openApplCart()">🛒 فتح السلة</button></div></div>
+  <div class="gc" style="padding:14px;margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px;font-weight:700">🏪 اختيار أجهزة لعميل:</span><select class="fsl" id="appl-cl" style="max-width:220px" onchange="populateKitSelector('appl-cl','appl-kit')"><option value="">— اختر العميل —</option>${clients.filter(c=>c.status!=='منتهي').map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select><select class="fsl" id="appl-kit" style="max-width:160px"><option value="">— اختر الاعتماد —</option></select><button class="btn-p btn-sm" onclick="openApplCart()">🛒 فتح السلة</button></div></div>
   <div class="tb" style="margin-bottom:14px"><div class="sw"><span class="s-ico">🔍</span><input placeholder="بحث بالاسم أو الماركة أو الكود..." value="${appSrch}" oninput="appSrch=this.value;renderAppliances()"></div>
   <select class="fb" style="cursor:pointer" onchange="appCF=this.value;renderAppliances()"><option value="all">كل الفئات (${APPLIANCES.length})</option>${cats.map(c=>`<option value="${c}" ${appCF===c?'selected':''}>${c}</option>`).join('')}</select></div>
   
