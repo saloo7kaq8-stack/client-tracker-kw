@@ -12993,6 +12993,7 @@ function dwDrawRuler(){
 function dwBuildObject(x1,y1,x2,y2,isPreview){
   var t=DW.tool;
   var base={type:t, color:DW.color, size:DW.size};
+  if(t==='cabinet')base.level=DW.cabLevel||'lower';
   if(t==='wall'){
     var snapped=dwSnapAngle(x1,y1,x2,y2);
     return Object.assign(base,{x1:x1,y1:y1,x2:snapped.x,y2:snapped.y,angle:snapped.angle,lenCm:Math.round(snapped.len/DW.pxPerCm)});
@@ -13157,17 +13158,23 @@ function dwDrawObject(o, selected){
     if(o.type==='cabinet'){
       ctx.lineWidth=1; ctx.strokeStyle=(o.color||'#0a2e22')+'88';
       ctx.beginPath();ctx.moveTo(Math.min(o.x1,o.x2),Math.min(o.y1,o.y2));ctx.lineTo(Math.max(o.x1,o.x2),Math.max(o.y1,o.y2));ctx.stroke();
+      // شريط ملوّن يوضّح مستوى الخزانة (سفلية/علوية/فوق العلوية/عمود)
+      var lv=DW_LEVELS[o.level||'lower']||DW_LEVELS.lower;
+      var lx1=Math.min(o.x1,o.x2), ly1=Math.min(o.y1,o.y2), lx2=Math.max(o.x1,o.x2);
+      ctx.save();ctx.strokeStyle=lv.color;ctx.lineWidth=5;ctx.beginPath();
+      ctx.moveTo(lx1,ly1);ctx.lineTo(lx2,ly1);ctx.stroke();ctx.restore();
     }
-    // أبعاد المستطيل (طول × عرض)
+    // أبعاد المستطيل (طول × عرض) + مستوى الخزانة
     var rWcm=Math.round(Math.abs(dx)/DW.pxPerCm), rHcm=Math.round(Math.abs(dy)/DW.pxPerCm);
     if(Math.abs(dx)>30&&Math.abs(dy)>20){
       var rcx=(o.x1+o.x2)/2, rcy=(o.y1+o.y2)/2;
-      var rlabel=rWcm+' × '+rHcm+' سم';
+      var lvInfo=o.type==='cabinet'?(DW_LEVELS[o.level||'lower']||DW_LEVELS.lower):null;
+      var rlabel=(lvInfo?lvInfo.icon+' '+lvInfo.label+' — ':'')+rWcm+' × '+rHcm+' سم';
       ctx.save();ctx.font='bold 12px Tajawal,Arial';ctx.textAlign='center';
       var rtw=ctx.measureText(rlabel).width+10;
       ctx.fillStyle='#fff';ctx.fillRect(rcx-rtw/2,rcy-9,rtw,18);
       ctx.strokeStyle=o.color;ctx.lineWidth=1;ctx.strokeRect(rcx-rtw/2,rcy-9,rtw,18);
-      ctx.fillStyle=o.color;ctx.textBaseline='middle';ctx.fillText(rlabel,rcx,rcy+1);
+      ctx.fillStyle=lvInfo?lvInfo.color:o.color;ctx.textBaseline='middle';ctx.fillText(rlabel,rcx,rcy+1);
       ctx.textBaseline='alphabetic';ctx.restore();
     }
   }else if(o.type==='appliance'){
@@ -13301,7 +13308,7 @@ function dwDrawObject(o, selected){
 // واجهة الأداة
 // ═══════════════════════════════════════════════════════
 function openDrawPad(clientId){
-  DW.clientId=clientId; DW.objects=[]; DW.tool='wall'; DW.selected=-1;
+  DW.clientId=clientId; DW.objects=[]; DW.tool='wall'; DW.selected=-1; DW.cabLevel='lower';
   DW.history=[]; DW.histIdx=-1; DW.view={ox:30,oy:30,zoom:1};
 
   function toolBtn(id,icon,label,active){
@@ -13347,6 +13354,12 @@ function openDrawPad(clientId){
         '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;color:#5a6b64;font-weight:700">عمق المخزن</span>'+
           '<select id="dw-cab-depth" onchange="dwSetCabDepth(this.value)" style="padding:5px 9px;border-radius:8px;border:1.5px solid #d8e2dd;background:#f7faf9;color:#1a2e26;font-size:12px;font-weight:700;cursor:pointer">'+
             '<option value="0">بدون</option><option value="40">40سم (أمان 60)</option><option value="60" selected>60سم (أمان 80)</option><option value="custom">مخصص...</option>'+
+          '</select></div>'+
+        '<div class="dw-divider"></div>'+
+        // مستوى الخزانة (سفلية/علوية/فوق العلوية/عمود)
+        '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;color:#5a6b64;font-weight:700">مستوى الخزانة</span>'+
+          '<select id="dw-cab-level" onchange="dwSetCabLevel(this.value)" style="padding:5px 9px;border-radius:8px;border:1.5px solid #d8e2dd;background:#f7faf9;color:#1a2e26;font-size:12px;font-weight:700;cursor:pointer">'+
+            Object.keys(DW_LEVELS).map(function(k){return '<option value="'+k+'"'+(k==='lower'?' selected':'')+'>'+DW_LEVELS[k].icon+' '+DW_LEVELS[k].label+'</option>';}).join('')+
           '</select></div>'+
         '<div class="dw-divider"></div>'+
         // أزرار التبديل
@@ -13726,6 +13739,16 @@ function dwEditObjectMeasure(idx){
     var sx=o.x1<=o.x2?1:-1, sy=o.y1<=o.y2?1:-1;
     o.x2=o.x1+sx*nw*DW.pxPerCm;
     o.y2=o.y1+sy*nh*DW.pxPerCm;
+    if(o.type==='cabinet'){
+      var lvKeys=Object.keys(DW_LEVELS);
+      var lvChoices=lvKeys.map(function(k,i){return (i+1)+') '+DW_LEVELS[k].icon+' '+DW_LEVELS[k].label;}).join('\n');
+      var curLvIdx=lvKeys.indexOf(o.level||'lower')+1;
+      var lvPick=prompt('مستوى هذه الخزانة:\n'+lvChoices,String(curLvIdx||1));
+      if(lvPick!==null){
+        var pickIdx=parseInt(lvPick)-1;
+        if(pickIdx>=0&&pickIdx<lvKeys.length)o.level=lvKeys[pickIdx];
+      }
+    }
     DW.selected=idx; dwPushHistory(); dwRender();
     toast('✅ '+nw+'×'+nh+' سم','ok');
     return;
@@ -13934,8 +13957,8 @@ function dwCreateShape(shape){
       DW.objects.push({type:'wall',x1:cx,y1:cy,x2:cx+sx*lh,y2:cy,color:DW.color,size:DW.size,group:gid,lenCm:Math.round(lh/p)});
       DW.objects.push({type:'wall',x1:cx,y1:cy,x2:cx,y2:cy+sy*lv,color:DW.color,size:DW.size,group:gid,lenCm:Math.round(lv/p)});
     }else{
-      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*lh,y2:cy+sy*cw,color:DW.color,size:DW.size,group:gid});
-      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*cw,y2:cy+sy*lv,color:DW.color,size:DW.size,group:gid});
+      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*lh,y2:cy+sy*cw,color:DW.color,size:DW.size,group:gid,level:DW.cabLevel||'lower'});
+      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*cw,y2:cy+sy*lv,color:DW.color,size:DW.size,group:gid,level:DW.cabLevel||'lower'});
     }
   }else if(shape==='ushape'){
     var um=num('sh-len',300)*p, ucw=num('sh-wid',60)*p, us1=num('sh-side1',250)*p, us2=num('sh-side2',250)*p;
@@ -13946,9 +13969,9 @@ function dwCreateShape(shape){
       DW.objects.push({type:'wall',x1:cx,y1:cy+sy*maxSide,x2:cx+sx*um,y2:cy+sy*maxSide,color:DW.color,size:DW.size,group:gid,lenCm:Math.round(um/p)}); // الأوسط
       DW.objects.push({type:'wall',x1:cx+sx*um,y1:cy,x2:cx+sx*um,y2:cy+sy*us2,color:DW.color,size:DW.size,group:gid,lenCm:Math.round(us2/p)}); // جانبي 2
     }else{
-      DW.objects.push({type:'cabinet',x1:cx,y1:cy+sy*maxSide,x2:cx+sx*um,y2:cy+sy*(maxSide+ucw),color:DW.color,size:DW.size,group:gid});
-      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*ucw,y2:cy+sy*(us1+ucw),color:DW.color,size:DW.size,group:gid});
-      DW.objects.push({type:'cabinet',x1:cx+sx*(um-ucw),y1:cy,x2:cx+sx*um,y2:cy+sy*(us2+ucw),color:DW.color,size:DW.size,group:gid});
+      DW.objects.push({type:'cabinet',x1:cx,y1:cy+sy*maxSide,x2:cx+sx*um,y2:cy+sy*(maxSide+ucw),color:DW.color,size:DW.size,group:gid,level:DW.cabLevel||'lower'});
+      DW.objects.push({type:'cabinet',x1:cx,y1:cy,x2:cx+sx*ucw,y2:cy+sy*(us1+ucw),color:DW.color,size:DW.size,group:gid,level:DW.cabLevel||'lower'});
+      DW.objects.push({type:'cabinet',x1:cx+sx*(um-ucw),y1:cy,x2:cx+sx*um,y2:cy+sy*(us2+ucw),color:DW.color,size:DW.size,group:gid,level:DW.cabLevel||'lower'});
     }
   }
   var d=document.getElementById('dw-shape-dialog');if(d)d.remove();
@@ -14083,6 +14106,20 @@ function dwDimTick(ctx,x,y,isH){
   ctx.restore();
 }
 // تحديد عمق المخزن — يحدد المسافة الآمنة للفتحات (عمق + هامش)
+// مستويات الخزانة — لون وأيقونة مميزة لكل مستوى
+var DW_LEVELS={
+  lower:{label:'سفلية',icon:'🟫',color:'#5D3A1A'},
+  upper:{label:'علوية',icon:'🔵',color:'#2980b9'},
+  bridge:{label:'فوق العلوية',icon:'🟡',color:'#b8860b'},
+  column:{label:'عمود كامل (أرض-سقف)',icon:'🟣',color:'#6b30cc'}
+};
+
+function dwSetCabLevel(val){
+  DW.cabLevel=val;
+  var lv=DW_LEVELS[val];
+  if(lv)toast(lv.icon+' الخزائن الجديدة ستُعلَّم كـ"'+lv.label+'"','ok');
+}
+
 function dwSetCabDepth(val){
   if(val==='custom'){
     var c=prompt('عمق المخزن بالسنتيمتر:',DW.cabDepth);
