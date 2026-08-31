@@ -14729,10 +14729,11 @@ async function dwOpenElevationView(){
   if(!cabs.length){toast('⚠️ ما فيه خزائن مرسومة بعد','err');return;}
   var walls=DW.objects.filter(function(o){return o.type==='wall';});
   var std=(await dwFetchStandards())||{};
+  var f=(await dwFetchCuttingFormulas())||{};
   var baseH=+std.base_height||90, gapH=+std.gap_height||45, upperH=+std.upper_height||80, ceilH=+std.ceiling_height||270;
+  var toeKick=10; // ارتفاع فتحة القدم القياسية
 
   var groups=dwGroupCabinetsByWall(cabs,walls);
-  var PX=3; // بكسل لكل سم بمنظور الطباعة
 
   function levelVertRange(levelKey){
     if(levelKey==='lower')return {bottom:0,top:baseH};
@@ -14742,44 +14743,93 @@ async function dwOpenElevationView(){
     return {bottom:0,top:baseH};
   }
 
+  // ═══ يرسم واجهة خزانة وحدة (SVG) — إطار + أبواب + مسكة، يشبه رسم مهني حقيقي ═══
+  function drawCabinetSVG(x,yTop,w,h,levelKey,doors,PX){
+    var lv=DW_LEVELS[levelKey]||DW_LEVELS.lower;
+    var svg='';
+    var m=3; // هامش الإطار الخارجي
+    // فتحة القدم للخزائن السفلية فقط
+    var kickPx=(levelKey==='lower')?toeKick*PX:0;
+    var boxY=yTop, boxH=h-kickPx;
+    // الإطار الخارجي
+    svg+='<rect x="'+x+'" y="'+boxY+'" width="'+w+'" height="'+boxH+'" fill="'+lv.color+'12" stroke="'+lv.color+'" stroke-width="1.5"/>';
+    // فتحة القدم (خط متقطع يوضح التجويف)
+    if(kickPx>0){
+      svg+='<line x1="'+(x+4)+'" y1="'+(boxY+boxH)+'" x2="'+(x+w-4)+'" y2="'+(boxY+boxH)+'" stroke="#999" stroke-width="1" stroke-dasharray="3,2"/>';
+    }
+    // الأبواب — إطار داخلي بهامش، وخط قسمة لو درفتين
+    var dm=6;
+    var doorY=boxY+dm, doorH=boxH-2*dm;
+    if(doors===1){
+      var doorW=w-2*dm;
+      svg+='<rect x="'+(x+dm)+'" y="'+doorY+'" width="'+doorW+'" height="'+doorH+'" fill="none" stroke="'+lv.color+'" stroke-width="1" opacity="0.75"/>';
+      // مسكة
+      var handleX=(levelKey==='upper'||levelKey==='bridge')?(x+dm+6):(x+w-dm-6);
+      var handleY=(levelKey==='upper'||levelKey==='bridge')?(doorY+doorH-14):(doorY+8);
+      svg+='<line x1="'+handleX+'" y1="'+handleY+'" x2="'+handleX+'" y2="'+(handleY+10)+'" stroke="#555" stroke-width="2"/>';
+    }else{
+      var halfW=(w-2*dm-2)/2;
+      svg+='<rect x="'+(x+dm)+'" y="'+doorY+'" width="'+halfW+'" height="'+doorH+'" fill="none" stroke="'+lv.color+'" stroke-width="1" opacity="0.75"/>';
+      svg+='<rect x="'+(x+dm+halfW+2)+'" y="'+doorY+'" width="'+halfW+'" height="'+doorH+'" fill="none" stroke="'+lv.color+'" stroke-width="1" opacity="0.75"/>';
+      svg+='<line x1="'+(x+dm+halfW+6)+'" y1="'+(doorY+8)+'" x2="'+(x+dm+halfW+6)+'" y2="'+(doorY+18)+'" stroke="#555" stroke-width="2"/>';
+      svg+='<line x1="'+(x+dm+halfW-2)+'" y1="'+(doorY+8)+'" x2="'+(x+dm+halfW-2)+'" y2="'+(doorY+18)+'" stroke="#555" stroke-width="2"/>';
+    }
+    return svg;
+  }
+
   var panelsHtml='';
   groups.forEach(function(grp){
-    var totalW=0;
+    var totalWcm=0;
     var boxes=grp.cabinets.map(function(item){
       var o=item.cab;
       var dims=dwCabDims(o);
-      var wallHoriz=true; // افتراضي: نستخدم عرض الخزانة كما رسم
-      var alongW=dims.w; // عرض الخزانة على الجدار
       var lvKey=o.level||'lower';
+      var doors=dims.w>=(f.double_door_threshold||80)?2:1;
       var vr=levelVertRange(lvKey);
-      var lv=DW_LEVELS[lvKey]||DW_LEVELS.lower;
-      var x=totalW;
-      totalW+=alongW;
-      return {x:x,w:alongW,bottom:vr.bottom,top:vr.top,h:vr.top-vr.bottom,lv:lv,cabW:dims.w};
+      var x0=totalWcm;
+      totalWcm+=dims.w;
+      return {x0:x0,w:dims.w,bottom:vr.bottom,top:vr.top,doors:doors,lvKey:lvKey};
     });
-    var panelWpx=Math.max(300,totalW*PX+40);
-    var panelHpx=ceilH*PX+40;
-    panelsHtml+='<div style="margin-bottom:30px"><div style="font-weight:800;color:#0a8f5c;margin-bottom:8px">'+grp.label+'</div>'+
-      '<div style="position:relative;width:'+panelWpx+'px;height:'+panelHpx+'px;background:#f7faf9;border:1px solid #c4d1cb;border-radius:6px;overflow:hidden">'+
-      // خط الأرضية
-      '<div style="position:absolute;left:0;right:0;bottom:20px;height:2px;background:#333"></div>'+
-      // خط السقف
-      '<div style="position:absolute;left:0;right:0;top:'+(panelHpx-20-ceilH*PX)+'px;height:1px;border-top:1px dashed #999"></div>'+
-      boxes.map(function(b){
-        var left=20+b.x*PX, bottom=20+b.bottom*PX, w=b.w*PX, h=b.h*PX;
-        return '<div style="position:absolute;left:'+left+'px;bottom:'+bottom+'px;width:'+(w-2)+'px;height:'+(h-2)+'px;border:2px solid '+b.lv.color+';background:'+b.lv.color+'18;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:'+b.lv.color+';text-align:center;line-height:1.3">'+b.cabW+'×'+Math.round(b.h)+'<br>'+b.lv.icon+'</div>';
-      }).join('')+
-      '</div></div>';
+    // مقياس تلقائي: نلائم عرض الصفحة (900px كحد أقصى)
+    var maxPageW=880;
+    var PX=Math.min(3.2, (maxPageW-60)/Math.max(totalWcm,100));
+    var svgW=totalWcm*PX+60, svgH=ceilH*PX+70;
+    var floorY=svgH-40;
+
+    var svgContent='';
+    // خط السقف
+    svgContent+='<line x1="30" y1="'+(floorY-ceilH*PX)+'" x2="'+(svgW-20)+'" y2="'+(floorY-ceilH*PX)+'" stroke="#bbb" stroke-width="1" stroke-dasharray="4,3"/>';
+    svgContent+='<text x="'+(svgW-15)+'" y="'+(floorY-ceilH*PX+4)+'" font-size="9" fill="#999" text-anchor="end">سقف '+ceilH+'سم</text>';
+    // خط الكاونتر (سطح السفلية)
+    var counterY=floorY-baseH*PX;
+    svgContent+='<line x1="30" y1="'+counterY+'" x2="'+(svgW-20)+'" y2="'+counterY+'" stroke="#8a6d00" stroke-width="2"/>';
+    // الخزائن
+    boxes.forEach(function(b){
+      var x=30+b.x0*PX;
+      var yTop=floorY-b.top*PX;
+      var h=(b.top-b.bottom)*PX;
+      var w=b.w*PX;
+      svgContent+=drawCabinetSVG(x,yTop,w,h,b.lvKey,b.doors,PX);
+      // تسمية العرض تحت كل خزانة (بس للسفلية عشان ما نزاحم)
+      if(b.lvKey==='lower'){
+        svgContent+='<text x="'+(x+w/2)+'" y="'+(floorY+12)+'" font-size="9" fill="#555" text-anchor="middle">'+b.w+'</text>';
+      }
+    });
+    // خط الأرضية
+    svgContent+='<line x1="20" y1="'+floorY+'" x2="'+(svgW-10)+'" y2="'+floorY+'" stroke="#222" stroke-width="2"/>';
+
+    panelsHtml+='<div style="margin-bottom:26px;page-break-inside:avoid"><div style="font-weight:800;color:#0a8f5c;margin-bottom:6px;font-size:13px">'+grp.label+' — إجمالي '+totalWcm+' سم</div>'+
+      '<svg width="'+svgW+'" height="'+svgH+'" style="background:#fafcfb;border:1px solid #e0e6e2;border-radius:6px">'+svgContent+'</svg></div>';
   });
 
   var w=window.open('','_blank');
   w.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>المنظور الأمامي</title><style>'+
     'body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#222}'+
-    '.hdr{text-align:center;border-bottom:3px solid #1260cc;padding-bottom:12px;margin-bottom:22px}'+
-    '.hdr h1{margin:0;color:#1260cc}.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;font-size:11px}'+
+    '.hdr{text-align:center;border-bottom:3px solid #1260cc;padding-bottom:12px;margin-bottom:20px}'+
+    '.hdr h1{margin:0;color:#1260cc}.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px;font-size:11px}'+
     '.legend span{display:flex;align-items:center;gap:5px}'+
     '@media print{body{padding:8px}}</style></head><body>'+
-    '<div class="hdr"><h1>🧱 المنظور الأمامي — SLKR Draw</h1><p>تاريخ: '+new Date().toLocaleDateString('ar-KW')+' — ارتفاع سقف افتراضي '+ceilH+' سم</p></div>'+
+    '<div class="hdr"><h1>🧱 المنظور الأمامي — SLKR Draw</h1><p>تاريخ: '+new Date().toLocaleDateString('ar-KW')+' — سقف '+ceilH+' سم — سفلية '+baseH+' سم — علوية '+upperH+' سم</p></div>'+
     '<div class="legend">'+Object.keys(DW_LEVELS).map(function(k){var l=DW_LEVELS[k];return '<span><span style="width:12px;height:12px;background:'+l.color+';display:inline-block;border-radius:3px"></span>'+l.icon+' '+l.label+'</span>';}).join('')+'</div>'+
     panelsHtml+
     '<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>'+
