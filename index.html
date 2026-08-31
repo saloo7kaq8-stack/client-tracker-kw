@@ -4802,8 +4802,14 @@ function renderProfile(id){
       <!-- الرسومات -->
       <div class="doc-tab-content" id="doctab-${c.id}-design">
         <div class="doc-tab-inner">
-          <div style="color:var(--mt);font-size:13px;text-align:center;padding:20px">
-            📐 الرسومات والتصاميم — يمكن رفعها من قسم "📁 المستندات" أدناه
+          <div style="border:1.5px dashed rgba(10,143,92,.4);border-radius:12px;padding:24px;text-align:center;background:rgba(10,143,92,.06)">
+            <div style="font-size:36px;margin-bottom:8px">✏️</div>
+            <div style="font-weight:800;font-size:15px;margin-bottom:6px;color:var(--tx)">✒️ SLKR Draw — ارسم مخطط المطبخ</div>
+            <div style="font-size:12px;color:var(--mt);margin-bottom:14px">ارسم بإصبعك أو الماوس مباشرة، ثم احفظ — تُرفع تلقائياً لملف العميل</div>
+            <button class="btn-p" onclick="openDrawPad(${c.id})" style="padding:11px 24px;font-size:14px">✒️ افتح SLKR Draw</button>
+          </div>
+          <div style="color:var(--mt);font-size:12px;text-align:center;padding:14px">
+            أو ارفع رسمة/مخطط جاهز من قسم "📁 المستندات" أدناه
           </div>
         </div>
       </div>
