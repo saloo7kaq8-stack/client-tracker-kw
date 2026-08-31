@@ -13371,6 +13371,7 @@ function openDrawPad(clientId){
         '<span id="dw-zoom-label" style="font-size:11px;font-weight:800;min-width:40px;text-align:center;color:#1a2e26">100%</span>'+
         '<button onclick="dwZoom(1)" class="dw-icon-btn">+</button>'+
         '<button onclick="dwZoomReset()" class="dw-chip">⊡ ملائمة</button>'+
+        '<button onclick="dwOpenStandards()" class="dw-chip" style="background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.4)">📐 معايير القياسات</button>'+
         '<button onclick="dwClearAll()" class="dw-chip dw-chip-red">مسح الكل</button>'+
       '</div>'+
       // ═══ الجسم: شريط أدوات جانبي + لوحة ═══
@@ -14326,6 +14327,86 @@ function dwEscHandler(e){
 function closeDrawPad(){
   document.removeEventListener('keydown',dwEscHandler);
   var m=document.getElementById('draw-pad-modal'); if(m)m.remove();
+}
+
+// ═══ معايير قياسات المطبخ (افتراضية عالمية + قابلة للتخصيص) ═══
+var KITCHEN_STD_FIELDS=[
+  {key:'base_height',label:'ارتفاع الخزائن السفلية من الأرض',unit:'سم',def:90},
+  {key:'base_depth',label:'عمق الخزائن السفلية',unit:'سم',def:60},
+  {key:'gap_height',label:'المسافة بين السفلية والعلوية',unit:'سم',def:45},
+  {key:'upper_height',label:'ارتفاع الخزائن العلوية',unit:'سم',def:80},
+  {key:'upper_depth',label:'عمق الخزائن العلوية',unit:'سم',def:32},
+  {key:'bridge_depth',label:'عمق خزائن أعلى العلوية (حتى السقف)',unit:'سم',def:30},
+  {key:'ceiling_height',label:'ارتفاع السقف (افتراضي، يُعدّل لكل مشروع)',unit:'سم',def:270},
+  {key:'oven_height',label:'ارتفاع الفرن من الأرض',unit:'سم',def:85},
+  {key:'microwave_height',label:'ارتفاع المايكروويف من الأرض',unit:'سم',def:145}
+];
+
+async function dwFetchStandards(){
+  try{
+    const {data,error}=await sb.from('kitchen_dim_standards').select('*').eq('id',1).single();
+    if(error||!data)return null;
+    return data;
+  }catch(e){return null;}
+}
+
+async function dwOpenStandards(){
+  let ov=document.getElementById('ov-kdstd');
+  if(!ov){
+    ov=document.createElement('div');ov.id='ov-kdstd';
+    ov.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.onclick=function(e){if(e.target===ov)ov.remove();};
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML='<div style="background:#12211c;border:1px solid rgba(212,175,55,.3);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:22px;color:#eef2f0"><div style="text-align:center;padding:30px;color:#8aa89c">⏳ جاري التحميل...</div></div>';
+
+  const std=(await dwFetchStandards())||{};
+
+  const rowsHtml=KITCHEN_STD_FIELDS.map(function(f){
+    const val=(std[f.key]!==undefined&&std[f.key]!==null)?std[f.key]:f.def;
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+      '<label style="font-size:13px;color:#dce8e2;flex:1">'+f.label+'</label>'+
+      '<div style="display:flex;align-items:center;gap:6px">'+
+        '<input type="number" id="kd-'+f.key+'" value="'+val+'" style="width:80px;padding:8px 10px;border-radius:8px;border:1.5px solid rgba(212,175,55,.3);background:#0c1a16;color:#fff;font-size:14px;font-weight:700;text-align:center">'+
+        '<span style="font-size:11px;color:#8aa89c">'+f.unit+'</span>'+
+      '</div></div>';
+  }).join('');
+
+  document.getElementById('ov-kdstd').firstElementChild.outerHTML=
+    '<div style="background:#12211c;border:1px solid rgba(212,175,55,.3);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:22px;color:#eef2f0">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
+        '<div style="font-weight:900;font-size:17px;color:#d4af37">📐 معايير قياسات المطبخ</div>'+
+        '<button onclick="document.getElementById(\'ov-kdstd\').remove()" style="background:none;border:none;color:#8aa89c;font-size:22px;cursor:pointer">×</button>'+
+      '</div>'+
+      '<div style="font-size:11.5px;color:#8aa89c;margin-bottom:14px">قيم افتراضية معيارية — عدّلها زي ما يناسب مصنعكم، وتنحفظ لكل الرسومات الجديدة</div>'+
+      rowsHtml+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">'+
+        '<button onclick="dwResetStandards()" style="padding:10px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:none;color:#aab;font-size:13px;cursor:pointer">↺ استرجاع الافتراضي</button>'+
+        '<button onclick="dwSaveStandards()" style="padding:10px 20px;border-radius:9px;border:none;background:#d4af37;color:#072019;font-weight:800;font-size:13px;cursor:pointer">💾 حفظ</button>'+
+      '</div>'+
+    '</div>';
+}
+
+function dwResetStandards(){
+  KITCHEN_STD_FIELDS.forEach(function(f){
+    const el=document.getElementById('kd-'+f.key);
+    if(el)el.value=f.def;
+  });
+  toast('↺ رجّعنا القيم الافتراضية — اضغط حفظ لتثبيتها','ok');
+}
+
+async function dwSaveStandards(){
+  const payload={};
+  KITCHEN_STD_FIELDS.forEach(function(f){
+    const el=document.getElementById('kd-'+f.key);
+    payload[f.key]=el?(+el.value||f.def):f.def;
+  });
+  payload.updated_by=currentUser?currentUser.name:'—';
+  payload.updated_at=new Date().toISOString();
+  const {error}=await sb.from('kitchen_dim_standards').update(payload).eq('id',1);
+  if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
+  toast('✅ تم حفظ معايير القياسات');
+  document.getElementById('ov-kdstd')?.remove();
 }
 
 // طباعة المخطط
