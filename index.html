@@ -13385,6 +13385,7 @@ function openDrawPad(clientId){
         '<button onclick="dwZoom(1)" class="dw-icon-btn">+</button>'+
         '<button onclick="dwZoomReset()" class="dw-chip">⊡ ملائمة</button>'+
         '<button onclick="dwOpenStandards()" class="dw-chip" style="background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.4)">📐 معايير القياسات</button>'+
+        '<button onclick="dwGenCuttingList()" class="dw-chip" style="background:rgba(10,143,92,.15);border:1px solid rgba(10,143,92,.4)">🪚 قائمة القص</button>'+
         '<button onclick="dwClearAll()" class="dw-chip dw-chip-red">مسح الكل</button>'+
       '</div>'+
       // ═══ الجسم: شريط أدوات جانبي + لوحة ═══
@@ -14444,6 +14445,97 @@ async function dwSaveStandards(){
   if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
   toast('✅ تم حفظ معايير القياسات');
   document.getElementById('ov-kdstd')?.remove();
+}
+
+// ═══ محرك حساب قائمة القص (خشب) — من معادلات المصنع المؤكدة ═══
+async function dwFetchCuttingFormulas(){
+  try{
+    const {data,error}=await sb.from('wood_cutting_formulas').select('*').eq('id',1).single();
+    if(error||!data)return null;
+    return data;
+  }catch(e){return null;}
+}
+
+function dwCabDims(o){
+  // يرجّع {w,h} بالسنتيمتر لأي كائن خزانة (بغض النظر عن اتجاه السحب)
+  var wPx=Math.abs(o.x2-o.x1), hPx=Math.abs(o.y2-o.y1);
+  return {w:Math.round(wPx/DW.pxPerCm), h:Math.round(hPx/DW.pxPerCm)};
+}
+
+function dwCalcPieces(cabW,cabH,cabD,doors,f){
+  // يرجّع مصفوفة القطع لخزانة وحدة بمقاساتها الظاهرية
+  var pieces=[];
+  pieces.push({part:'جانب',w:round1(cabD-f.side_w_offset),h:round1(cabH-f.side_h_offset),qty:2});
+  pieces.push({part:'ظهر',w:round1(cabW-f.back_w_offset),h:round1(cabH-f.back_h_offset),qty:1});
+  pieces.push({part:'علوي/سفلي',w:round1(cabW-f.topbot_w_offset),h:round1(cabD-f.topbot_d_offset),qty:2});
+  pieces.push({part:'رف (تقريبي)',w:round1(cabW-f.shelf_w_offset),h:round1(cabD-f.shelf_h_offset),qty:1,approx:true});
+  var doorW=round1((cabW/doors)-f.door_w_offset);
+  var doorH=round1(cabH-f.door_h_offset);
+  pieces.push({part:'باب',w:doorW,h:doorH,qty:doors});
+  return pieces;
+}
+function round1(n){return Math.round(n*10)/10;}
+
+async function dwGenCuttingList(){
+  var cabs=DW.objects.filter(function(o){return o.type==='cabinet';});
+  if(!cabs.length){toast('⚠️ ما فيه خزائن مرسومة بعد','err');return;}
+  var f=await dwFetchCuttingFormulas();
+  if(!f){toast('⚠️ تعذّر جلب معادلات القص','err');return;}
+
+  // نجمع القطع من كل خزانة، مقسّمة حسب المستوى (سفلية/علوية/فوق العلوية/عمود)
+  var byLevel={};
+  cabs.forEach(function(o,idx){
+    var lvKey=o.level||'lower';
+    var lv=DW_LEVELS[lvKey]||DW_LEVELS.lower;
+    var dims=dwCabDims(o);
+    var doors=dims.w>=(f.double_door_threshold||80)?2:1;
+    var depth=DW.cabDepth>0?DW.cabDepth:60;
+    var pieces=dwCalcPieces(dims.w,dims.h,depth,doors,f);
+    if(!byLevel[lvKey])byLevel[lvKey]={label:lv.label,icon:lv.icon,cabinets:[]};
+    byLevel[lvKey].cabinets.push({no:idx+1,w:dims.w,h:dims.h,d:depth,doors:doors,pieces:pieces});
+  });
+
+  // نبني تقرير مجمّع (Coding Profile) — عدّ كل مقاس مكرر
+  var agg={}; // key: part|w×h -> qty
+  Object.keys(byLevel).forEach(function(lvKey){
+    byLevel[lvKey].cabinets.forEach(function(c){
+      c.pieces.forEach(function(p){
+        var key=p.part+'|'+p.w+'×'+p.h;
+        if(!agg[key])agg[key]={part:p.part,w:p.w,h:p.h,qty:0,approx:p.approx};
+        agg[key].qty+=p.qty;
+      });
+    });
+  });
+  var aggList=Object.values(agg).sort(function(a,b){return a.part.localeCompare(b.part,'ar')||b.w-a.w;});
+
+  var w=window.open('','_blank');
+  var rowsDetailed='';
+  Object.keys(byLevel).forEach(function(lvKey){
+    var grp=byLevel[lvKey];
+    rowsDetailed+='<h3 style="background:#f5e9cf;padding:8px 12px;margin:18px 0 8px;border-right:4px solid #b8860b">'+grp.icon+' '+grp.label+' ('+grp.cabinets.length+' وحدة)</h3>';
+    grp.cabinets.forEach(function(c){
+      rowsDetailed+='<div style="margin-bottom:10px"><b>خزانة #'+c.no+'</b> — '+c.w+'×'+c.h+' سم (عمق '+c.d+'، '+c.doors+' درفة)<table style="width:100%;border-collapse:collapse;margin-top:4px">'+
+        '<tr style="background:#faf3e5"><th style="border:1px solid #ddd;padding:5px">القطعة</th><th style="border:1px solid #ddd;padding:5px">المقاس</th><th style="border:1px solid #ddd;padding:5px">العدد</th></tr>'+
+        c.pieces.map(function(p){return '<tr'+(p.approx?' style="color:#b8860b"':'')+'><td style="border:1px solid #ddd;padding:5px">'+p.part+(p.approx?' *':'')+'</td><td style="border:1px solid #ddd;padding:5px">'+p.w+' × '+p.h+'</td><td style="border:1px solid #ddd;padding:5px;text-align:center">'+p.qty+'</td></tr>';}).join('')+
+        '</table></div>';
+    });
+  });
+  var rowsAgg=aggList.map(function(a){return '<tr'+(a.approx?' style="color:#b8860b"':'')+'><td style="border:1px solid #ddd;padding:6px">'+a.part+(a.approx?' *':'')+'</td><td style="border:1px solid #ddd;padding:6px">'+a.w+' × '+a.h+'</td><td style="border:1px solid #ddd;padding:6px;text-align:center;font-weight:800">'+a.qty+'</td></tr>';}).join('');
+
+  w.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>قائمة القص</title><style>'+
+    'body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#222}'+
+    '.hdr{text-align:center;border-bottom:3px solid #0a8f5c;padding-bottom:12px;margin-bottom:18px}'+
+    '.hdr h1{margin:0;color:#0a8f5c}table{width:100%;border-collapse:collapse}'+
+    '.note{background:#fff8e1;border:1px solid #e0c068;border-radius:8px;padding:10px;font-size:12px;color:#8a6d00;margin:14px 0}'+
+    '@media print{body{padding:8px}}</style></head><body>'+
+    '<div class="hdr"><h1>🪚 قائمة القص — SLKR Draw</h1><p>تاريخ: '+new Date().toLocaleDateString('ar-KW')+' — إجمالي '+cabs.length+' خزانة</p></div>'+
+    '<div class="note">⚠️ البنود المعلّمة بـ * (الرف) تقريبية — تُعدّل يدوياً بالمصنع حسب الحاجة. باقي القطع محسوبة من معادلات المصنع الثابتة.</div>'+
+    '<h2 style="color:#0a8f5c">📊 الملخص الإجمالي (Coding Profile) — كل المقاسات المكررة بالمشروع</h2>'+
+    '<table><tr style="background:#e8f5ee"><th style="border:1px solid #ddd;padding:6px">القطعة</th><th style="border:1px solid #ddd;padding:6px">المقاس (سم)</th><th style="border:1px solid #ddd;padding:6px">العدد الإجمالي</th></tr>'+rowsAgg+'</table>'+
+    '<h2 style="color:#0a8f5c;margin-top:24px">📋 التفصيل الكامل — لكل خزانة على حدة</h2>'+rowsDetailed+
+    '<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>'+
+    '</body></html>');
+  w.document.close();
 }
 
 // طباعة المخطط
