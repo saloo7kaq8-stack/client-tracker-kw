@@ -14462,11 +14462,13 @@ function dwCabDims(o){
   return {w:Math.round(wPx/DW.pxPerCm), h:Math.round(hPx/DW.pxPerCm)};
 }
 
-function dwCalcPieces(cabW,cabH,cabD,doors,f){
+function dwCalcPieces(cabW,cabH,cabD,doors,f,levelKey){
   // يرجّع مصفوفة القطع لخزانة وحدة بمقاساتها الظاهرية
+  // ارتفاع الجانب/الظهر يختلف حسب المستوى — لو مو مؤكد بعد، نطلب إدخال يدوي بدل تخمين
+  var sideH=f['side_h_'+levelKey], backH=f['back_h_'+levelKey];
   var pieces=[];
-  pieces.push({part:'جانب',w:round1(cabD-f.side_w_offset),h:round1(cabH-f.side_h_offset),qty:2});
-  pieces.push({part:'ظهر',w:round1(cabW-f.back_w_offset),h:round1(cabH-f.back_h_offset),qty:1});
+  pieces.push({part:'جانب',w:round1(cabD-f.side_w_offset),h:(sideH!=null?round1(cabH-sideH):null),qty:2,needsManual:(sideH==null)});
+  pieces.push({part:'ظهر',w:round1(cabW-f.back_w_offset),h:(backH!=null?round1(cabH-backH):null),qty:1,needsManual:(backH==null)});
   pieces.push({part:'علوي/سفلي',w:round1(cabW-f.topbot_w_offset),h:round1(cabD-f.topbot_d_offset),qty:2});
   pieces.push({part:'رف (تقريبي)',w:round1(cabW-f.shelf_w_offset),h:round1(cabD-f.shelf_h_offset),qty:1,approx:true});
   var doorW=round1((cabW/doors)-f.door_w_offset);
@@ -14482,57 +14484,79 @@ async function dwGenCuttingList(){
   var f=await dwFetchCuttingFormulas();
   if(!f){toast('⚠️ تعذّر جلب معادلات القص','err');return;}
 
-  // نجمع القطع من كل خزانة، مقسّمة حسب المستوى (سفلية/علوية/فوق العلوية/عمود)
+  var LEVEL_ORDER=['column','lower','bridge','upper'];
+  var depth=DW.cabDepth>0?DW.cabDepth:60;
+
   var byLevel={};
   cabs.forEach(function(o,idx){
     var lvKey=o.level||'lower';
     var lv=DW_LEVELS[lvKey]||DW_LEVELS.lower;
     var dims=dwCabDims(o);
     var doors=dims.w>=(f.double_door_threshold||80)?2:1;
-    var depth=DW.cabDepth>0?DW.cabDepth:60;
-    var pieces=dwCalcPieces(dims.w,dims.h,depth,doors,f);
+    var pieces=dwCalcPieces(dims.w,dims.h,depth,doors,f,lvKey);
     if(!byLevel[lvKey])byLevel[lvKey]={label:lv.label,icon:lv.icon,cabinets:[]};
     byLevel[lvKey].cabinets.push({no:idx+1,w:dims.w,h:dims.h,d:depth,doors:doors,pieces:pieces});
   });
+  var levelKeys=LEVEL_ORDER.filter(function(k){return byLevel[k];});
 
-  // نبني تقرير مجمّع (Coding Profile) — عدّ كل مقاس مكرر
-  var agg={}; // key: part|w×h -> qty
-  Object.keys(byLevel).forEach(function(lvKey){
-    byLevel[lvKey].cabinets.forEach(function(c){
-      c.pieces.forEach(function(p){
-        var key=p.part+'|'+p.w+'×'+p.h;
-        if(!agg[key])agg[key]={part:p.part,w:p.w,h:p.h,qty:0,approx:p.approx};
-        agg[key].qty+=p.qty;
-      });
-    });
+  // ═══ القسم 1: جدول الوحدات المرقّم ═══
+  var unitTableHtml='';
+  levelKeys.forEach(function(lvKey){
+    var grp=byLevel[lvKey];
+    var hVals=[...new Set(grp.cabinets.map(function(c){return c.h;}))];
+    unitTableHtml+='<div style="margin-bottom:14px"><b>'+grp.icon+' '+lvKey+'/unit — H:'+hVals.join(',')+' D:'+depth+'</b>'+
+      '<table><tr style="background:#faf3e5"><th style="border:1px solid #ddd;padding:5px">#</th><th style="border:1px solid #ddd;padding:5px">العرض</th><th style="border:1px solid #ddd;padding:5px">الارتفاع</th><th style="border:1px solid #ddd;padding:5px">عدد الدرفات</th></tr>'+
+      grp.cabinets.map(function(c){return '<tr><td style="border:1px solid #ddd;padding:5px;text-align:center">'+c.no+'</td><td style="border:1px solid #ddd;padding:5px;text-align:center">'+c.w+' سم</td><td style="border:1px solid #ddd;padding:5px;text-align:center">'+c.h+' سم</td><td style="border:1px solid #ddd;padding:5px;text-align:center">'+c.doors+'</td></tr>';}).join('')+
+      '</table></div>';
   });
-  var aggList=Object.values(agg).sort(function(a,b){return a.part.localeCompare(b.part,'ar')||b.w-a.w;});
+
+  // ═══ القسم 2: قائمة القص — مقسّمة حسب القطعة، وداخلها حسب T/B/W ═══
+  var PART_TYPES=['جانب','ظهر','علوي/سفلي','رف (تقريبي)','باب'];
+  var cuttingHtml='';
+  PART_TYPES.forEach(function(partName){
+    var levelRows='';
+    levelKeys.forEach(function(lvKey){
+      var grp=byLevel[lvKey];
+      var agg={}; var manualList=[];
+      grp.cabinets.forEach(function(c){
+        c.pieces.filter(function(p){return p.part===partName;}).forEach(function(p){
+          if(p.needsManual){
+            manualList.push('خزانة #'+c.no+' (عرض '+c.w+'، ارتفاع أصلي '+c.h+')');
+            return;
+          }
+          var key=p.w+'×'+p.h;
+          if(!agg[key])agg[key]={w:p.w,h:p.h,qty:0};
+          agg[key].qty+=p.qty;
+        });
+      });
+      var list=Object.values(agg).sort(function(a,b){return b.w-a.w;});
+      var manualBlock=manualList.length?('<div style="color:#c0392b;font-size:11px;padding:5px">⚠️ يحتاج قياس يدوي بالمصنع: '+manualList.join('، ')+'</div>'):'';
+      if(list.length||manualList.length){
+        levelRows+='<tr><td style="border:1px solid #ddd;padding:5px;font-weight:800;background:#f5f9f7">'+grp.icon+' '+lvKey+'/unit</td><td colspan="2" style="border:1px solid #ddd;padding:0">'+
+          '<table style="width:100%;border-collapse:collapse">'+list.map(function(a){return '<tr><td style="padding:5px;width:60%">'+a.w+' × '+a.h+' سم</td><td style="padding:5px;text-align:center;font-weight:800">'+a.qty+'</td></tr>';}).join('')+
+          '</table>'+manualBlock+'</td></tr>';
+      }
+    });
+    if(levelRows){
+      var isApprox=partName.indexOf('تقريبي')!==-1;
+      cuttingHtml+='<h3 style="background:#f5e9cf;padding:8px 12px;margin:18px 0 8px;border-right:4px solid #b8860b'+(isApprox?';color:#8a6d00':'')+'">'+partName+(isApprox?' ⚠️':'')+'</h3>'+
+        '<table><tr style="background:#e8f5ee"><th style="border:1px solid #ddd;padding:6px;width:20%">نوع الوحدة</th><th style="border:1px solid #ddd;padding:6px" colspan="2">المقاس × العدد</th></tr>'+levelRows+'</table>';
+    }
+  });
 
   var w=window.open('','_blank');
-  var rowsDetailed='';
-  Object.keys(byLevel).forEach(function(lvKey){
-    var grp=byLevel[lvKey];
-    rowsDetailed+='<h3 style="background:#f5e9cf;padding:8px 12px;margin:18px 0 8px;border-right:4px solid #b8860b">'+grp.icon+' '+grp.label+' ('+grp.cabinets.length+' وحدة)</h3>';
-    grp.cabinets.forEach(function(c){
-      rowsDetailed+='<div style="margin-bottom:10px"><b>خزانة #'+c.no+'</b> — '+c.w+'×'+c.h+' سم (عمق '+c.d+'، '+c.doors+' درفة)<table style="width:100%;border-collapse:collapse;margin-top:4px">'+
-        '<tr style="background:#faf3e5"><th style="border:1px solid #ddd;padding:5px">القطعة</th><th style="border:1px solid #ddd;padding:5px">المقاس</th><th style="border:1px solid #ddd;padding:5px">العدد</th></tr>'+
-        c.pieces.map(function(p){return '<tr'+(p.approx?' style="color:#b8860b"':'')+'><td style="border:1px solid #ddd;padding:5px">'+p.part+(p.approx?' *':'')+'</td><td style="border:1px solid #ddd;padding:5px">'+p.w+' × '+p.h+'</td><td style="border:1px solid #ddd;padding:5px;text-align:center">'+p.qty+'</td></tr>';}).join('')+
-        '</table></div>';
-    });
-  });
-  var rowsAgg=aggList.map(function(a){return '<tr'+(a.approx?' style="color:#b8860b"':'')+'><td style="border:1px solid #ddd;padding:6px">'+a.part+(a.approx?' *':'')+'</td><td style="border:1px solid #ddd;padding:6px">'+a.w+' × '+a.h+'</td><td style="border:1px solid #ddd;padding:6px;text-align:center;font-weight:800">'+a.qty+'</td></tr>';}).join('');
-
   w.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>قائمة القص</title><style>'+
     'body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#222}'+
     '.hdr{text-align:center;border-bottom:3px solid #0a8f5c;padding-bottom:12px;margin-bottom:18px}'+
-    '.hdr h1{margin:0;color:#0a8f5c}table{width:100%;border-collapse:collapse}'+
+    '.hdr h1{margin:0;color:#0a8f5c}table{width:100%;border-collapse:collapse;margin-bottom:6px}'+
     '.note{background:#fff8e1;border:1px solid #e0c068;border-radius:8px;padding:10px;font-size:12px;color:#8a6d00;margin:14px 0}'+
+    '.note2{background:#fdecea;border:1px solid #e0a8a0;border-radius:8px;padding:10px;font-size:12px;color:#c0392b;margin:14px 0}'+
     '@media print{body{padding:8px}}</style></head><body>'+
-    '<div class="hdr"><h1>🪚 قائمة القص — SLKR Draw</h1><p>تاريخ: '+new Date().toLocaleDateString('ar-KW')+' — إجمالي '+cabs.length+' خزانة</p></div>'+
-    '<div class="note">⚠️ البنود المعلّمة بـ * (الرف) تقريبية — تُعدّل يدوياً بالمصنع حسب الحاجة. باقي القطع محسوبة من معادلات المصنع الثابتة.</div>'+
-    '<h2 style="color:#0a8f5c">📊 الملخص الإجمالي (Coding Profile) — كل المقاسات المكررة بالمشروع</h2>'+
-    '<table><tr style="background:#e8f5ee"><th style="border:1px solid #ddd;padding:6px">القطعة</th><th style="border:1px solid #ddd;padding:6px">المقاس (سم)</th><th style="border:1px solid #ddd;padding:6px">العدد الإجمالي</th></tr>'+rowsAgg+'</table>'+
-    '<h2 style="color:#0a8f5c;margin-top:24px">📋 التفصيل الكامل — لكل خزانة على حدة</h2>'+rowsDetailed+
+    '<div class="hdr"><h1>🪚 قائمة القص — SLKR Draw</h1><p>تاريخ: '+new Date().toLocaleDateString('ar-KW')+' — إجمالي '+cabs.length+' وحدة — عمق المخزن '+depth+' سم</p></div>'+
+    '<div class="note">⚠️ بند "رف" تقريبي بطبيعته — يُعدّل يدوياً بالمصنع عند التنفيذ.</div>'+
+    '<div class="note2">🔴 بعض ارتفاعات "الجانب/الظهر" (خصوصاً الخزائن السفلية) لسا ما تأكدت معادلتها 100% من المصنع — معلّمة بوضوح تحتاج قياس يدوي، بدل تخمين قد يسبب قص غلط.</div>'+
+    '<h2 style="color:#0a8f5c">1️⃣ جدول الوحدات المرقّم (Cabinet Size)</h2>'+unitTableHtml+
+    '<h2 style="color:#0a8f5c;margin-top:20px">2️⃣ قائمة القص المجمّعة (Finola Cutting List)</h2>'+cuttingHtml+
     '<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>'+
     '</body></html>');
   w.document.close();
