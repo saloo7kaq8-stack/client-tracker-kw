@@ -14793,10 +14793,35 @@ async function dwOpenElevationView(){
     // مقياس تلقائي: نلائم عرض الصفحة (900px كحد أقصى)
     var maxPageW=880;
     var PX=Math.min(3.2, (maxPageW-60)/Math.max(totalWcm,100));
-    var svgW=totalWcm*PX+60, svgH=ceilH*PX+70;
+    var svgW=totalWcm*PX+60, svgH=ceilH*PX+110; // مساحة إضافية فوق لخط القياس
     var floorY=svgH-40;
+    var dimY=30; // ارتفاع خط القياس الرئيسي (أعلى الرسمة)
 
     var svgContent='';
+
+    // ═══ خط القياس المهني (فوق الرسمة) — أسهم + تباعد ذكي يمنع تلاصق الأرقام ═══
+    var lowerBoxes=boxes.filter(function(b){return b.lvKey==='lower';});
+    if(lowerBoxes.length){
+      var dimX0=30, dimX1=30+totalWcm*PX;
+      svgContent+='<line x1="'+dimX0+'" y1="'+dimY+'" x2="'+dimX1+'" y2="'+dimY+'" stroke="#333" stroke-width="1"/>';
+      // سهمين بالطرفين
+      svgContent+='<path d="M'+dimX0+' '+dimY+' l6 -3 v6 z" fill="#333"/>';
+      svgContent+='<path d="M'+dimX1+' '+dimY+' l-6 -3 v6 z" fill="#333"/>';
+      var lastLabelEnd=-999, row=0;
+      lowerBoxes.forEach(function(b){
+        var xStart=30+b.x0*PX, xEnd=xStart+b.w*PX, xMid=(xStart+xEnd)/2;
+        // خط فاصل عمودي صغير عند كل حد
+        svgContent+='<line x1="'+xStart+'" y1="'+(dimY-4)+'" x2="'+xStart+'" y2="'+(dimY+4)+'" stroke="#333" stroke-width="1"/>';
+        var estTextW=String(b.w).length*7+6;
+        var needsRow2=(xMid-estTextW/2)<(lastLabelEnd+4);
+        var ty=needsRow2?(dimY-16):(dimY-8);
+        svgContent+='<text x="'+xMid+'" y="'+ty+'" font-size="10" fill="#222" text-anchor="middle" font-weight="700">'+b.w+'</text>';
+        lastLabelEnd=needsRow2?lastLabelEnd:(xMid+estTextW/2);
+      });
+      svgContent+='<line x1="'+dimX1+'" y1="'+(dimY-4)+'" x2="'+dimX1+'" y2="'+(dimY+4)+'" stroke="#333" stroke-width="1"/>';
+      svgContent+='<text x="'+((dimX0+dimX1)/2)+'" y="'+(dimY-24)+'" font-size="10" fill="#0a8f5c" text-anchor="middle" font-weight="800">الإجمالي: '+totalWcm+' سم</text>';
+    }
+
     // خط السقف
     svgContent+='<line x1="30" y1="'+(floorY-ceilH*PX)+'" x2="'+(svgW-20)+'" y2="'+(floorY-ceilH*PX)+'" stroke="#bbb" stroke-width="1" stroke-dasharray="4,3"/>';
     svgContent+='<text x="'+(svgW-15)+'" y="'+(floorY-ceilH*PX+4)+'" font-size="9" fill="#999" text-anchor="end">سقف '+ceilH+'سم</text>';
@@ -14810,10 +14835,6 @@ async function dwOpenElevationView(){
       var h=(b.top-b.bottom)*PX;
       var w=b.w*PX;
       svgContent+=drawCabinetSVG(x,yTop,w,h,b.lvKey,b.doors,PX);
-      // تسمية العرض تحت كل خزانة (بس للسفلية عشان ما نزاحم)
-      if(b.lvKey==='lower'){
-        svgContent+='<text x="'+(x+w/2)+'" y="'+(floorY+12)+'" font-size="9" fill="#555" text-anchor="middle">'+b.w+'</text>';
-      }
     });
     // خط الأرضية
     svgContent+='<line x1="20" y1="'+floorY+'" x2="'+(svgW-10)+'" y2="'+floorY+'" stroke="#222" stroke-width="2"/>';
