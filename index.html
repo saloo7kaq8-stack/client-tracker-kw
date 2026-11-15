@@ -5857,12 +5857,12 @@ var QUOTE_SPECS_DEFAULT=[
   {id:'alum',    label:'نوع الألمنيوم',   value:'قطاع سعودي — كفالة 25 سنة على عيوب التصنيع', on:true},
   {id:'assembly',label:'نظام التجميع',     value:'زاوية ألمنيوم داخلي', on:true},
   {id:'doors',   label:'أنواع الأبواب',    value:'دبل — ألمنيوم خارجي — فينول من الداخل', on:true},
-  {id:'hinges',  label:'المفصلات',         value:'هيتش ألماني هيدروليك / بلوم نمساوي هيدروليك — كفالة مدى الحياة (ما عدا سوء الاستخدام)', on:true},
-  {id:'rails',   label:'سكك الأدراج',      value:'نظام ألماني هيدروليك — كفالة مدى الحياة (ما عدا سوء الاستخدام)', on:true},
+  {id:'hinges',  label:'المفصلات',         value:'أفانت إيطالي — كفالة ١٠ سنوات ماعدا سوء الاستخدام', on:true},
+  {id:'rails',   label:'سكك الأدراج',      value:'سستم هيدروليك Soft Close', on:true},
   {id:'design',  label:'تصميم المطبخ',     value:'مودرن', on:true},
   {id:'color',   label:'اللون',            value:'اختياري حسب طلب العميل', on:true},
   {id:'surface', label:'أنواع الأسطح',     value:'جرانيت طبيعي أو كوارتز صناعي', on:true},
-  {id:'lighting',label:'الإضاءة',          value:'إضاءة أسفل الخزائن العلوية في كل مطبخ', on:true},
+  {id:'lighting',label:'الإضاءة',          value:'إضاءة أسفل الخزائن العلوية ولها حسبة بالعقد', on:true},
 ];
 
 // اسم الإضافة: تخصيص العميل > الإعدادات > الافتراضي
@@ -7077,7 +7077,7 @@ function renderProQuoteEditor(c){
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">'+
         '<div><label style="font-size:11px;color:var(--mt)">ارتفاع الخزائن (م)</label><input type="text" value="'+pEsc(k.height||'2.85')+'" onchange="proQuoteUpd('+i+',\'height\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
         '<div><label style="font-size:11px;color:var(--mt)">عدد الخزائن الطويلة</label><input type="number" value="'+(k.longCabinets||0)+'" onchange="proQuoteUpd('+i+',\'longCabinets\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
-        '<div style="grid-column:1/3"><label style="font-size:11px;color:var(--mt)">تفاصيل الخزائن العلوية</label><input type="text" value="'+pEsc(k.upperDesc||'خزانتين فوق بعض — الأولى ارتفاع 90سم عمق 40سم، الثانية ارتفاع 45سم عمق 60سم')+'" onchange="proQuoteUpd('+i+',\'upperDesc\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
+        '<div style="grid-column:1/3"><label style="font-size:11px;color:var(--mt)">تفاصيل الخزائن العلوية</label><input type="text" value="'+pEsc(k.upperDesc||'خزانتين فوق بعض — الأولى ارتفاع 90سم عمق 40سم، الثانية ارتفاع 60سم عمق 60سم')+'" onchange="proQuoteUpd('+i+',\'upperDesc\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
         '<div><label style="font-size:11px;color:var(--mt)">المغسلة</label><input type="text" value="'+pEsc(k.sink||'قياس 80×45 سم سيلفر')+'" onchange="proQuoteUpd('+i+',\'sink\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
         '<div><label style="font-size:11px;color:var(--mt)">السطح</label><input type="text" value="'+pEsc(k.surface||'جرانيت طبيعي أو كوارتز صناعي 2سم')+'" onchange="proQuoteUpd('+i+',\'surface\',this.value)" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>'+
         '<div style="grid-column:1/3"><label style="font-size:11px;color:var(--g);font-weight:700">💰 سعر المطبخ (د.ك)</label><input type="number" value="'+(k.price||0)+'" onchange="proQuoteUpd('+i+',\'price\',this.value)" style="width:100%;padding:10px;border:2px solid var(--g);border-radius:8px;background:var(--bg);font-weight:800;font-size:16px;color:var(--g)"></div>'+
@@ -7135,7 +7135,7 @@ function proQuoteAddKitchen(typeId){
   var t=KITCHEN_TYPES.find(function(x){return x.id===typeId;});
   if(!t)return;
   if(_proQuote.kitchens.some(function(k){return k.typeId===typeId;}))return;
-  _proQuote.kitchens.push({typeId:t.id, name:t.name, height:'2.85', longCabinets:0, upperDesc:'خزانتين فوق بعض — الأولى ارتفاع 90سم عمق 40سم، الثانية ارتفاع 45سم عمق 60سم', sink:'قياس 80×45 سم سيلفر', surface:'جرانيت طبيعي أو كوارتز صناعي 2سم', price:0});
+  _proQuote.kitchens.push({typeId:t.id, name:t.name, height:'2.85', longCabinets:0, upperDesc:'خزانتين فوق بعض — الأولى ارتفاع 90سم عمق 40سم، الثانية ارتفاع 60سم عمق 60سم', sink:'قياس 80×45 سم سيلفر', surface:'جرانيت طبيعي أو كوارتز صناعي 2سم', price:0});
   var c=clients.find(function(x){return x.id===_proQuote.clientId;});
   renderProQuoteEditor(c);
 }
@@ -7180,7 +7180,7 @@ function printProQuote(){
     if(+k.longCabinets>0)items.push('يوجد بالتصميم عدد '+k.longCabinets+' خزائن طويلة');
     if(k.surface)items.push('سطحة المطبخ — '+pEsc(k.surface));
     if(k.sink)items.push('مغسلة '+pEsc(k.sink));
-    items.push('إكسسوارات (حسب طلب العميل — مجاناً)');
+    items.push('إكسسوارات (حسب طلب العميل)');
     return '<div class="kit"><div class="kit-name">▪ '+pEsc(k.name)+'</div><ul>'+items.map(function(it){return '<li>'+it+'</li>';}).join('')+'</ul></div>';
   }).join('');
 
@@ -7236,7 +7236,7 @@ function printProQuote(){
     '<tr class="subtotal"><td>الإجمالي قبل الخصم</td><td>'+subtotal.toFixed(0)+'</td></tr>'+
     (_proQuote.discount>0?'<tr><td>الخصم ('+_proQuote.discount+'%)</td><td>- '+discAmt.toFixed(0)+'</td></tr>':'')+
   '</table>'+
-  '<div class="final"><div class="l">التكلفة بعد الخصم</div><div class="v">'+finalP.toFixed(0)+' <span style="font-size:18px">د.ك</span></div><div style="font-size:13px;margin-top:6px;opacity:.9">+ جميع إكسسوارات المطابخ مجاناً</div></div>'+
+  '<div class="final"><div class="l">التكلفة بعد الخصم</div><div class="v">'+finalP.toFixed(0)+' <span style="font-size:18px">د.ك</span></div></div>'+
 
   '<div class="note">ملاحظة / في حالة أي زيادة أو نقصان في الكميات أو القياسات أو التصاميم يتم إضافة تكلفتها بالاتفاق مع العميل.<br>يسعدنا أن نتقدم إليكم بأحسن العروض آملين أن تنال رضاكم.</div>'+
 
