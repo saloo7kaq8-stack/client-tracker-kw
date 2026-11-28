@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <title>SLKR - Follow Up System</title>
-<meta name="slkr-quote-pdf" content="single-a4-v4">
+<meta name="slkr-quote-pdf" content="single-a4-v6">
 <!-- ═══ INTELLECTUAL PROPERTY PROTECTION ═══ -->
 <meta name="author" content="Saleh Al-Jasem (صالح الجاسم) — Bo Sager">
 <meta name="copyright" content="© 2026 SLKR Follow Up System. All Rights Reserved. صالح الجاسم — شركة العيسى للمطابخ، دولة الكويت">
@@ -7435,13 +7435,7 @@ async function saveQuotePDF(client,res,data){
     if(document.fonts)await document.fonts.ready;
     var render=html2pdf().set({
       margin:10,html2canvas:{
-        scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,
-        windowWidth:800,windowHeight:Math.max(1200,wrap.scrollHeight+40),
-        onclone:function(doc){
-          var overlay=doc.querySelector('.html2pdf__overlay');
-          if(overlay){overlay.style.position='absolute';overlay.style.top='0';overlay.style.left='0';}
-          if(doc.defaultView)doc.defaultView.scrollTo(0,0);
-        }
+        scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0
       },
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(wrap.querySelector('#quote-doc'));
