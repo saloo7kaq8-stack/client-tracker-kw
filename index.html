@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <title>SLKR - Follow Up System</title>
-<meta name="slkr-quote-pdf" content="single-a4-v2">
+<meta name="slkr-quote-pdf" content="single-a4-v3">
 <!-- ═══ INTELLECTUAL PROPERTY PROTECTION ═══ -->
 <meta name="author" content="Saleh Al-Jasem (صالح الجاسم) — Bo Sager">
 <meta name="copyright" content="© 2026 SLKR Follow Up System. All Rights Reserved. صالح الجاسم — شركة العيسى للمطابخ، دولة الكويت">
@@ -1737,7 +1737,9 @@ var _devtoolsUnlocked=false;
         _dtCount++;
         logSecurityEvent('devtools','محاولة فتح أدوات المطور — المحاولة رقم '+_dtCount);
         if(!_devtoolsUnlocked){
-          var pw=prompt('🔐 أدوات المطور محمية\n\nأدخل كلمة سر المطور:');
+          var pw;
+          try{pw=window.prompt('🔐 أدوات المطور محمية\n\nأدخل كلمة سر المطور:');}catch(error){return;}
+          if(pw===null)return;
           if(pw===_MASTER_PW){
             _devtoolsUnlocked=true;
             showSecurityAlert('✅ تم فتح أدوات المطور بنجاح\nمرحباً بو صقر');
@@ -7347,9 +7349,9 @@ function printQuoteDocument(c,res,data){
   '<div class="sec"><h2>الشروط والأحكام</h2><div class="terms">'+
     quoteTermsHTML(today)+'</div></div>'+
 
+  quoteStampHTML()+
   '<div class="ft">© '+today.getFullYear()+' مطابخ العيسى — جميع الحقوق محفوظة<br>تم الإصدار بواسطة: '+pEsc(currentUser?currentUser.name:'النظام')+'</div>'+
 
-  quoteStampHTML()+
   '<div class="no-print" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:12px 30px;background:#0a8f5c;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">🖨️ طباعة</button></div>'+
   '</body></html>';
   if(!openQuotePrintPreview(html))return;
@@ -7438,11 +7440,12 @@ async function saveQuotePDF(client,res,data){
     // Create the PDF document using the bundled jsPDF constructor.
     var seed=document.createElement('canvas');
     seed.width=seed.height=16;
-    var seedPDF=await html2pdf().set({
+    var pdf=await html2pdf().set({
       margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(seed,'canvas').toPdf().get('pdf');
-    var PDF=seedPDF.constructor;
-    var pdf=new PDF({unit:'mm',format:'a4',orientation:'portrait'});
+    pdf.addPage();
+    pdf.deletePage(1);
+    pdf.setPage(1);
     var pageWidth=pdf.internal.pageSize.getWidth();
     var pageHeight=pdf.internal.pageSize.getHeight();
     var scale=Math.min((pageWidth-20)/content.width,(pageHeight-20)/content.height);
