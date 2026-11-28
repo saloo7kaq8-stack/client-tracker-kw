@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <title>SLKR - Follow Up System</title>
+<meta name="slkr-quote-pdf" content="single-a4-v2">
 <!-- ═══ INTELLECTUAL PROPERTY PROTECTION ═══ -->
 <meta name="author" content="Saleh Al-Jasem (صالح الجاسم) — Bo Sager">
 <meta name="copyright" content="© 2026 SLKR Follow Up System. All Rights Reserved. صالح الجاسم — شركة العيسى للمطابخ، دولة الكويت">
@@ -7222,6 +7223,7 @@ function openQuotePrintPreview(html){
   var printButton=w.document.querySelector('.no-print button');
   printButton.onclick=async function(){
     if(w.document.fonts)await w.document.fonts.ready;
+    await Promise.all(Array.from(w.document.images,function(img){return img.decode().catch(function(){});}));
     w.print();
   };
   w.addEventListener('beforeprint',fit);
@@ -7431,20 +7433,22 @@ async function saveQuotePDF(client,res,data){
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(wrap.querySelector('#quote-doc'));
     var content=await render.toCanvas().get('canvas');
-    var page=document.createElement('canvas');
-    page.width=1600;
-    page.height=2300;
-    var context=page.getContext('2d');
-    context.fillStyle='#fff';
-    context.fillRect(0,0,page.width,page.height);
-    var scale=Math.min(page.width/content.width,page.height/content.height);
-    var width=content.width*scale,height=content.height*scale;
-    context.drawImage(content,(page.width-width)/2,(page.height-height)/2,width,height);
+    if(!content.width||!content.height)throw new Error('Empty quote render');
     var filename='عرض_سعر_'+(client.name||'عميل').replace(/[^\u0600-\u06FF a-zA-Z0-9]/g,'_')+'.pdf';
-    var pdf=await html2pdf().set({
-      margin:10,image:{type:'jpeg',quality:0.98},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
-    }).from(page,'canvas').toPdf().get('pdf');
+    // Create the PDF document using the bundled jsPDF constructor.
+    var seed=document.createElement('canvas');
+    seed.width=seed.height=16;
+    var seedPDF=await html2pdf().set({
+      margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+    }).from(seed,'canvas').toPdf().get('pdf');
+    var PDF=seedPDF.constructor;
+    var pdf=new PDF({unit:'mm',format:'a4',orientation:'portrait'});
+    var pageWidth=pdf.internal.pageSize.getWidth();
+    var pageHeight=pdf.internal.pageSize.getHeight();
+    var scale=Math.min((pageWidth-20)/content.width,(pageHeight-20)/content.height);
+    var width=content.width*scale,height=content.height*scale;
+    pdf.addImage(content.toDataURL('image/jpeg',0.98),'JPEG',
+      (pageWidth-width)/2,(pageHeight-height)/2,width,height);
     if(pdf.getNumberOfPages()!==1)throw new Error('Expected a single A4 page');
     pdf.save(filename);
     logSecurityEvent('quote','حفظ عرض سعر PDF — '+client.name);
