@@ -4244,8 +4244,12 @@ let _profileClientId=null;
 let _prevPage='clients';
 
 function renderClientPricingTab(c){
+  var savedProQuote=c.proQuote||(c.pricing&&c.pricing._proQuote);
+  var proPrintButton=savedProQuote&&savedProQuote.kitchens&&savedProQuote.kitchens.length
+    ?'<button class="btn-ghost btn-sm" onclick="printSavedProQuote('+c.id+')">🖨️ طباعة العرض الاحترافي</button>'
+    :'';
   if(!c.pricing||!c.pricing.finalPrice){
-    return '<div style="text-align:center;padding:30px;color:var(--mt)">'+
+    return proPrintButton+'<div style="text-align:center;padding:30px;color:var(--mt)">'+
       '<div style="font-size:40px;margin-bottom:10px;opacity:.4">💲</div>'+
       '<div style="font-weight:700">لا توجد تسعيرة محفوظة لهذا العميل</div>'+
       '<div style="font-size:12px;margin-top:6px">اذهب إلى <b>نظام التسعير</b> لإنشاء تسعيرة</div>'+
@@ -4329,7 +4333,7 @@ function renderClientPricingTab(c){
       '<div style="font-size:12px;color:rgba(255,255,255,.85)">💵 السعر النهائي</div>'+
       '<div style="font-size:30px;font-weight:900;color:#fff;margin-top:4px">'+(+p.finalPrice).toFixed(0)+' <span style="font-size:16px;color:#d4af37">د.ك</span></div>'+
     '</div>'+
-    savedInfo+
+    savedInfo+proPrintButton+
     '<div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">'+
       '<button class="btn-ghost btn-sm" style="flex:1;color:var(--g);border-color:var(--gbd)" onclick="printClientQuote('+c.id+')">🖨️ طباعة</button>'+
       '<button class="btn-ghost btn-sm" style="color:#e74c3c;border-color:#e74c3c55" onclick="downloadClientQuotePDF('+c.id+')">📄 PDF</button>'+
@@ -4396,11 +4400,10 @@ function goToPricingForClient(id){
 function printClientQuote(id){
   var c=clients.find(function(x){return x.id===id;});
   if(!c||!c.pricing){toast('⚠️ لا توجد تسعيرة','err');return;}
-  // نجهّز الحالة ونطبع عبر دالة printQuote الموجودة
-  _pricingState.clientId=id;
-  var p=c.pricing;
-  _printQuoteData={client:c,pricing:p};
-  printQuoteFromData(c,p);
+  var res=_clientQuoteRes(c);
+  res.standardPrice=Number(res.standardPrice)||0;
+  res.finalPrice=Number(res.finalPrice)||0;
+  printQuoteDocument(c,res,c.pricing);
 }
 
 // قائمة كل الإضافات بالأسماء فقط (بدون أسعار) — للعرض في عرض السعر
@@ -4423,64 +4426,6 @@ function _quoteAddonNames(c,live){
   // الإكسسوارات
   (p.accessories||[]).forEach(function(x){if((x.qty||0)>0)names.push((x.icon||'🧩')+' '+x.label+(x.qty>1?' ×'+x.qty:''));});
   return names;
-}
-
-function printQuoteFromData(c,p){
-  // حساب الخصم على القابل للخصم فقط (الأمتار + الإضافات) — البنود المخصصة معفاة
-  var discountableBase=(+(p.base||0))+(+(p.addonsTotal||0));
-  var calcDiscountAmount=discountableBase*((+(p.discountPct||0))/100);
-  var res={
-    fullMeters:p.fullMeters||0,lowerMeters:p.lowerMeters||0,upperMeters:p.upperMeters||0,
-    standardPrice:p.standardPrice||0,discountPct:p.discountPct||0,
-    customTotal:+(p.customTotal||0),
-    discountAmount:calcDiscountAmount,finalPrice:p.finalPrice||0
-  };
-  var today=new Date();
-  var expiry=new Date(today.getTime()+PRICING_CONFIG.quoteValidityDays*86400000);
-  var fmt=function(d){return d.toLocaleDateString('ar-KW',{year:'numeric',month:'long',day:'numeric'});};
-  var kitSummary=(c.kitTypes&&c.kitTypes.length)?c.kitTypes.map(function(k){return k.label||k.name||'';}).filter(Boolean).join('، '):'';
-  var pay1=(res.finalPrice*0.5).toFixed(0), pay2=(res.finalPrice*0.4).toFixed(0), pay3=(res.finalPrice*0.1).toFixed(0);
-
-  var w=window.open('','_blank');
-  var html='<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>عرض سعر — '+pEsc(c.name)+'</title>'+
-  '<style>@import url("https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap");'+
-  '*{margin:0;padding:0;box-sizing:border-box;font-family:Tajawal,sans-serif}body{padding:40px;color:#1a1a1a;position:relative}'+
-  '.wm{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:120px;font-weight:800;color:rgba(201,168,76,0.06);z-index:0;pointer-events:none}'+
-  '.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a84c;padding-bottom:20px;margin-bottom:24px;position:relative;z-index:1}'+
-  '.hd h1{color:#0a8f5c;font-size:28px}.hd .sub{color:#888;font-size:13px;margin-top:4px}'+
-  '.badge{background:#0a8f5c;color:#fff;padding:8px 16px;border-radius:10px;font-weight:700;font-size:13px}'+
-  '.sec{margin-bottom:20px;position:relative;z-index:1}.sec h2{font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px}'+
-  '.info{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px}.info div{padding:6px 0}.info b{color:#555}'+
-  '.total-box{background:linear-gradient(135deg,#0a8f5c,#0d7a50);color:#fff;padding:24px;border-radius:16px;text-align:center;margin:20px 0}'+
-  '.total-box .lbl{font-size:14px;opacity:0.9}.total-box .val{font-size:42px;font-weight:800;margin-top:6px}'+
-  '.pay-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}.pay-table th,.pay-table td{padding:10px;border:1px solid #ddd;text-align:center}.pay-table th{background:#f5f5f5;font-weight:700}'+
-  '.terms{font-size:12px;color:#666;line-height:1.8;background:#faf8f0;padding:16px;border-radius:12px}'+
-  '.ft{margin-top:30px;text-align:center;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:16px}'+
-  '@media print{body{padding:20px}.no-print{display:none}}</style></head><body>'+
-  '<div class="wm">مطابخ العيسى</div>'+
-  '<div class="hd"><div><h1>🍳 مطابخ العيسى</h1><div class="sub">SLKR Follow Up System — الكويت</div></div><div class="badge">عرض سعر رسمي</div></div>'+
-  '<div class="sec"><h2>بيانات العميل</h2><div class="info">'+
-    '<div><b>الاسم:</b> '+pEsc(c.name)+'</div><div><b>الهاتف:</b> '+pEsc(c.phone||'—')+'</div>'+
-    '<div><b>المنطقة:</b> '+pEsc(c.area||c.city||'—')+'</div><div><b>تاريخ العرض:</b> '+fmt(today)+'</div></div></div>'+
-  '<div class="sec"><h2>ملخص المطبخ</h2><div class="info">'+
-    (kitSummary?'<div style="grid-column:1/3"><b>الأنواع:</b> '+pEsc(kitSummary)+'</div>':'')+
-    (_quoteAddonNames(c).length?'<div style="grid-column:1/3"><b>الإضافات والمحتويات:</b><br><span style="line-height:2">'+_quoteAddonNames(c).map(function(n){return pEsc(n);}).join(' • ')+'</span></div>':'')+
-  '</div></div>'+
-  (res.discountPct>0?'<div class="sec"><div class="info"><div><b>السعر قبل الخصم:</b> '+res.standardPrice.toFixed(0)+' د.ك</div><div><b>نسبة الخصم:</b> '+res.discountPct+'% (- '+res.discountAmount.toFixed(0)+' د.ك)</div>'+(res.customTotal>0?'<div style="grid-column:1/3;color:#0a8f5c"><b>✨ بنود مخصصة (بدون خصم):</b> + '+res.customTotal.toFixed(0)+' د.ك</div>':'')+'</div></div>':'')+
-  '<div class="total-box"><div class="lbl">السعر النهائي شامل</div><div class="val">'+res.finalPrice.toFixed(0)+' <span style="font-size:20px">د.ك</span></div></div>'+
-  '<div class="sec"><h2>جدول الدفعات</h2><table class="pay-table"><tr><th>الدفعة</th><th>النسبة</th><th>المبلغ</th><th>التوقيت</th></tr>'+
-    '<tr><td>الأولى</td><td>50%</td><td>'+pay1+' د.ك</td><td>عند التوقيع</td></tr>'+
-    '<tr><td>الثانية</td><td>40%</td><td>'+pay2+' د.ك</td><td>عند التركيب</td></tr>'+
-    '<tr><td>الأخيرة</td><td>10%</td><td>'+pay3+' د.ك</td><td>عند التسليم</td></tr></table></div>'+
-  '<div class="sec"><h2>الشروط والأحكام</h2><div class="terms">'+
-    '• هذا العرض صالح لمدة '+PRICING_CONFIG.quoteValidityDays+' أيام (حتى '+fmt(expiry)+').<br>'+
-    '• الأسعار شاملة التصنيع والتركيب.<br>• مدة التنفيذ 60 يوم عمل تبدأ من القياس النهائي.<br>'+
-    '• القياس النهائي بعد اكتمال الأرضيات والبياض والتمديدات.<br>• تأخر جاهزية الموقع مسؤولية العميل.</div></div>'+
-  '<div class="ft">© '+today.getFullYear()+' مطابخ العيسى — جميع الحقوق محفوظة<br>تم الإصدار بواسطة: '+pEsc(currentUser?currentUser.name:'النظام')+'</div>'+
-  '<div class="no-print" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:12px 30px;background:#0a8f5c;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">🖨️ طباعة</button></div>'+
-  '</body></html>';
-  w.document.write(html);w.document.close();
-  logSecurityEvent('quote','طباعة عرض سعر من ملف العميل — '+c.name);
 }
 
 // ═══ البحث السريع من السايدبار (بالاسم/الهاتف/المنطقة/رقم العقد) ═══
@@ -6134,7 +6079,7 @@ function renderPricingCalcTab(){
 
       '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">'+
         '<button class="lux-btn lux-btn-primary" style="flex:1;min-width:140px" onclick="savePricingToClient()">\ud83d\udcbe \u062d\u0641\u0638 \u0627\u0644\u062a\u0633\u0639\u064a\u0631</button>'+
-        '<button class="lux-btn lux-btn-gold" onclick="printQuote()">\ud83d\udda8\ufe0f \u0639\u0631\u0636 \u0633\u0639\u0631 \u0633\u0631\u064a\u0639</button>'+
+        '<button class="lux-btn lux-btn-gold" onclick="printQuote()">🖨️ طباعة التسعيرة</button>'+
         '<button class="lux-btn lux-btn-primary" style="background:linear-gradient(135deg,#0a8f5c,#0d7a50)" onclick="openProQuote()">\ud83d\udccb \u0639\u0631\u0636 \u0633\u0639\u0631 \u0627\u062d\u062a\u0631\u0627\u0641\u064a (\u0645\u062a\u0639\u062f\u062f \u0627\u0644\u0645\u0637\u0627\u0628\u062e)</button>'+
       '</div>'+
       '<div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">'+
@@ -7160,20 +7105,21 @@ async function proQuoteSaveAndPrint(){
   printProQuote();
 }
 
-function printProQuote(){
-  var c=clients.find(function(x){return x.id===_proQuote.clientId;});
+function printProQuote(c,quote){
+  c=c||clients.find(function(x){return x.id===_proQuote.clientId;});
+  quote=quote||_proQuote;
   if(!c)return;
   var today=new Date();
   var fmt=function(d){return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate();};
-  var subtotal=_proQuote.kitchens.reduce(function(s,k){return s+(+k.price||0);},0);
-  var discAmt=subtotal*(_proQuote.discount/100);
+  var subtotal=quote.kitchens.reduce(function(s,k){return s+(+k.price||0);},0);
+  var discAmt=subtotal*(quote.discount/100);
   var finalP=subtotal-discAmt;
 
-  var specsHtml=_proQuote.specs.filter(function(s){return s.on;}).map(function(s){
+  var specsHtml=(quote.specs||QUOTE_SPECS_DEFAULT).filter(function(s){return s.on;}).map(function(s){
     return '<li><b>'+pEsc(s.label)+':</b> '+pEsc(s.value)+'</li>';
   }).join('');
 
-  var kitchenDetails=_proQuote.kitchens.map(function(k){
+  var kitchenDetails=quote.kitchens.map(function(k){
     var items=[];
     items.push('ارتفاع خزائن المطبخ '+pEsc(k.height)+' متر');
     if(k.upperDesc)items.push(pEsc(k.upperDesc));
@@ -7184,11 +7130,11 @@ function printProQuote(){
     return '<div class="kit"><div class="kit-name">▪ '+pEsc(k.name)+'</div><ul>'+items.map(function(it){return '<li>'+it+'</li>';}).join('')+'</ul></div>';
   }).join('');
 
-  var priceRows=_proQuote.kitchens.map(function(k){
+  var priceRows=quote.kitchens.map(function(k){
     return '<tr><td>'+pEsc(k.name)+'</td><td>'+(+k.price||0).toFixed(0)+'</td></tr>';
   }).join('');
 
-  var w=window.open('','_blank');
+
   var html='<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>عرض سعر — '+pEsc(c.name)+'</title>'+
   '<style>'+
   '@import url("https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap");'+
@@ -7234,7 +7180,7 @@ function printProQuote(){
   '<h2>عرض الأسعار</h2>'+
   '<table class="ptable"><tr><th>المطبخ</th><th>التكلفة (د.ك)</th></tr>'+priceRows+
     '<tr class="subtotal"><td>الإجمالي قبل الخصم</td><td>'+subtotal.toFixed(0)+'</td></tr>'+
-    (_proQuote.discount>0?'<tr><td>الخصم ('+_proQuote.discount+'%)</td><td>- '+discAmt.toFixed(0)+'</td></tr>':'')+
+    (quote.discount>0?'<tr><td>الخصم ('+quote.discount+'%)</td><td>- '+discAmt.toFixed(0)+'</td></tr>':'')+
   '</table>'+
   '<div class="final"><div class="l">التكلفة بعد الخصم</div><div class="v">'+finalP.toFixed(0)+' <span style="font-size:18px">د.ك</span></div></div>'+
 
@@ -7244,21 +7190,95 @@ function printProQuote(){
 
   '<div class="no-print" style="text-align:center;margin-top:24px"><button onclick="window.print()" style="padding:14px 36px;background:#0a8f5c;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer">🖨️ طباعة</button></div>'+
   '</body></html>';
-  w.document.write(html);
-  w.document.close();
+  if(!openQuotePrintPreview(html))return;
+
   if(typeof logSecurityEvent==='function')logSecurityEvent('quote','طباعة عرض سعر احترافي — '+c.name+' — '+finalP.toFixed(0)+' د.ك');
 }
 
-function printQuote(){
-  var id=_pricingState.clientId||+(document.getElementById('pricing-client')||{}).value||null;
-  if(!id){toast('⚠️ اختر العميل أولاً','err');return;}
+function printSavedProQuote(id){
   var c=clients.find(function(x){return x.id===id;});
-  if(!c){toast('⚠️ العميل غير موجود','err');return;}
-  var data=_readPricingInputs();
-  var res=calcPricing(data);
+  var quote=c&&(c.proQuote||(c.pricing&&c.pricing._proQuote));
+  if(!quote||!quote.kitchens||!quote.kitchens.length){toast('⚠️ لا يوجد عرض سعر احترافي محفوظ','err');return;}
+  printProQuote(c,quote);
+}
 
+function openQuotePrintPreview(html){
+  var w=window.open('','_blank');
+  if(!w){toast('⚠️ اسمح بالنوافذ المنبثقة لفتح معاينة الطباعة','err');return false;}
+  var printStyles='<style>'+
+    '@page{size:A4 portrait;margin:10mm}'+
+    'body{padding:0}.quote-sheet{position:relative;background:#fff;width:190mm;padding:5mm;box-sizing:border-box;overflow-wrap:anywhere;margin:auto}'+
+    '@media screen{.quote-sheet{max-width:100%}}'+
+    '@media print{html,body{width:auto;margin:0;padding:0!important}.no-print{display:none!important}'+
+    'body{display:flex;align-items:center;justify-content:center;min-height:275mm}'+
+    '.quote-sheet{flex:none;margin:0;zoom:var(--quote-print-scale,1);print-color-adjust:exact;-webkit-print-color-adjust:exact}}'+
+    '</style>';
+  html=html.replace('</head>',printStyles+'</head>')
+    .replace('<body>','<body><main class="quote-sheet">')
+    .replace('<div class="no-print"','</main><div class="no-print"');
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+
+  var sheet=w.document.querySelector('.quote-sheet');
+  function fit(){
+    sheet.style.setProperty('--quote-print-scale','1');
+    var bounds=sheet.getBoundingClientRect();
+    if(!bounds.height||!bounds.width)return;
+    var scale=Math.min(1, (189*96/25.4)/bounds.width, (274*96/25.4)/bounds.height);
+    sheet.style.setProperty('--quote-print-scale',String(scale));
+  }
+  var printButton=w.document.querySelector('.no-print button');
+  printButton.onclick=async function(){
+    if(w.document.fonts)await w.document.fonts.ready;
+    w.print();
+  };
+  w.addEventListener('beforeprint',fit);
+  return true;
+}
+
+function printQuote(){
+  var context=_getQuoteContext();
+  if(context)printQuoteDocument(context.c,context.res,context.data);
+}
+
+function quoteMetersHTML(res){
+  var meters=[['كامل',res.fullMeters],['سفلي',res.lowerMeters],['علوي',res.upperMeters]];
+  var entries=meters.filter(function(entry){
+    return Number.isFinite(Number(entry[1]))&&Number(entry[1])>0;
+  }).map(function(entry){
+    var value=Number(entry[1]).toLocaleString('ar-KW',{maximumFractionDigits:6});
+    return entry[0]+' <bdi>'+value+'</bdi> م';
+  });
+  return entries.length?'<div style="grid-column:1/3"><b>أمتار المطبخ:</b> '+entries.join(' • ')+'</div>':'';
+}
+
+function quoteTermsHTML(issueDate){
+  var validityDays=PRICING_CONFIG.quoteValidityDays;
+  var expiry=new Date(issueDate);
+  expiry.setDate(expiry.getDate()+Number(validityDays));
+  var expiryLabel=expiry.toLocaleDateString('ar-KW',{year:'numeric',month:'long',day:'numeric'});
+  return [
+    'هذا العرض صالح لمدة '+validityDays+' أيام من تاريخ الإصدار (حتى '+expiryLabel+').',
+    'الأسعار شاملة التصنيع والتركيب.',
+    'مدة التنفيذ 90 يوم عمل تبدأ من تاريخ القياس النهائي.',
+    'يُجرى القياس النهائي بعد اكتمال الأرضيات والبياض والتمديدات.',
+    'يتحمّل العميل مسؤولية أي تأخير ناتج عن عدم جاهزية الموقع.',
+    'في حال تأخّر العميل عن استلام مطبخه بعد إبلاغه من شركة مطابخ العيسى بجاهزيته للاستلام، يتحمّل رسوم تخزين قدرها 5 د.ك عن كل يوم تأخير، اعتبارًا من اليوم التالي لموعد الاستلام المحدد وحتى الاستلام الفعلي.'
+  ].map(function(term){return '• '+term;}).join('<br>');
+}
+
+function quoteBrandHTML(watermark){
+  var image='<img src="data:image/png;base64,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" alt="" style="display:block;width:100%;height:auto">';
+  if(watermark)return '<div aria-hidden="true" style="position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);width:57%;aspect-ratio:150 / 94;overflow:hidden;opacity:.07;pointer-events:none;z-index:0">'+image+'</div>';
+  return '<div style="text-align:center;min-width:145px;color:#173e30">'+
+    '<div aria-hidden="true" style="width:62px;height:39px;overflow:hidden;margin:0 auto 5px">'+image+'</div>'+
+    '<div style="font-size:19px;font-weight:800;line-height:1.25">مطابخ العيسى</div>'+
+    '<div dir="ltr" style="font-size:10px;font-weight:700;letter-spacing:1.25px;margin-top:2px">ALESSA KITCHENS</div></div>';
+}
+
+function printQuoteDocument(c,res,data){
   var today=new Date();
-  var expiry=new Date(today.getTime()+PRICING_CONFIG.quoteValidityDays*86400000);
   var fmt=function(d){return d.toLocaleDateString('ar-KW',{year:'numeric',month:'long',day:'numeric'});};
 
   // ملخص أنواع المطابخ
@@ -7269,23 +7289,22 @@ function printQuote(){
 
   var pay1=(res.finalPrice*0.5).toFixed(0), pay2=(res.finalPrice*0.4).toFixed(0), pay3=(res.finalPrice*0.1).toFixed(0);
 
-  var w=window.open('','_blank');
+
   var html=''+
   '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>عرض سعر — '+pEsc(c.name)+'</title>'+
   '<style>'+
   '@import url("https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap");'+
   '*{margin:0;padding:0;box-sizing:border-box;font-family:Tajawal,sans-serif}'+
   'body{padding:40px;color:#1a1a1a;position:relative}'+
-  '.wm{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:120px;font-weight:800;color:rgba(201,168,76,0.06);z-index:0;pointer-events:none}'+
-  '.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a84c;padding-bottom:20px;margin-bottom:24px;position:relative;z-index:1}'+
+  '.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a84c;padding-bottom:12px;margin-bottom:14px;position:relative;z-index:1}'+
   '.hd h1{color:#0a8f5c;font-size:28px}.hd .sub{color:#888;font-size:13px;margin-top:4px}'+
-  '.badge{background:#0a8f5c;color:#fff;padding:8px 16px;border-radius:10px;font-weight:700;font-size:13px}'+
+  '.badge{background:#fff;color:#176044;border:1px solid #176044;padding:8px 16px;border-radius:10px;font-weight:700;font-size:13px}'+
   '.sec{margin-bottom:20px;position:relative;z-index:1}'+
   '.sec h2{font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px}'+
   '.info{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px}'+
   '.info div{padding:6px 0}'+
   '.info b{color:#555}'+
-  '.total-box{background:linear-gradient(135deg,#0a8f5c,#0d7a50);color:#fff;padding:24px;border-radius:16px;text-align:center;margin:20px 0}'+
+  '.total-box{background:linear-gradient(135deg,#0a8f5c,#0d7a50);color:#fff;padding:14px;border-radius:10px;text-align:center;margin:12px 0;position:relative}'+
   '.total-box .lbl{font-size:14px;opacity:0.9}'+
   '.total-box .val{font-size:42px;font-weight:800;margin-top:6px}'+
   '.pay-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}'+
@@ -7295,8 +7314,8 @@ function printQuote(){
   '.ft{margin-top:30px;text-align:center;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:16px}'+
   '@media print{body{padding:20px}.no-print{display:none}}'+
   '</style></head><body>'+
-  '<div class="wm">مطابخ العيسى</div>'+
-  '<div class="hd"><div><h1>🍳 مطابخ العيسى</h1><div class="sub">SLKR Follow Up System — الكويت</div></div>'+
+  quoteBrandHTML(true)+
+  '<div class="hd">'+quoteBrandHTML(false)+
     '<div class="badge">عرض سعر رسمي</div></div>'+
 
   '<div class="sec"><h2>بيانات العميل</h2><div class="info">'+
@@ -7307,6 +7326,7 @@ function printQuote(){
   '</div></div>'+
 
   '<div class="sec"><h2>ملخص المطبخ</h2><div class="info">'+
+    quoteMetersHTML(res)+
     (kitSummary?'<div style="grid-column:1/3"><b>الأنواع:</b> '+pEsc(kitSummary)+'</div>':'')+
     (_quoteAddonNames(c,data).length?'<div style="grid-column:1/3"><b>الإضافات والمحتويات:</b><br><span style="line-height:2">'+_quoteAddonNames(c,data).map(function(n){return pEsc(n);}).join(' • ')+'</span></div>':'')+
   '</div></div>'+
@@ -7328,35 +7348,29 @@ function printQuote(){
     '</table></div>'+
 
   '<div class="sec"><h2>الشروط والأحكام</h2><div class="terms">'+
-    '• هذا العرض صالح لمدة '+PRICING_CONFIG.quoteValidityDays+' أيام من تاريخ الإصدار (حتى '+fmt(expiry)+').<br>'+
-    '• الأسعار شاملة التصنيع والتركيب.<br>'+
-    '• مدة التنفيذ 60 يوم عمل تبدأ من القياس النهائي.<br>'+
-    '• القياس النهائي يكون بعد اكتمال الأرضيات والبياض والتمديدات.<br>'+
-    '• تأخر جاهزية الموقع مسؤولية العميل.<br>'+
-  '</div></div>'+
+    quoteTermsHTML(today)+'</div></div>'+
 
   '<div class="ft">© '+today.getFullYear()+' مطابخ العيسى — جميع الحقوق محفوظة<br>تم الإصدار بواسطة: '+pEsc(currentUser?currentUser.name:'النظام')+'</div>'+
 
   '<div class="no-print" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:12px 30px;background:#0a8f5c;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">🖨️ طباعة</button></div>'+
   '</body></html>';
-  w.document.write(html);
-  w.document.close();
+  if(!openQuotePrintPreview(html))return;
+
   logSecurityEvent('quote','طباعة عرض سعر لـ '+c.name+' — '+res.finalPrice.toFixed(0)+' د.ك');
 }
 
 // ── بناء HTML عرض السعر (مشترك للطباعة و PDF) ──
 function _buildQuoteHTML(c,res,liveData){
   var today=new Date();
-  var expiry=new Date(today.getTime()+PRICING_CONFIG.quoteValidityDays*86400000);
   var fmt=function(d){return d.toLocaleDateString('ar-KW',{year:'numeric',month:'long',day:'numeric'});};
   var kitSummary=(c.kitTypes&&c.kitTypes.length)?c.kitTypes.map(function(k){return k.label||k.name||'';}).filter(Boolean).join('، '):'';
   var pay1=(res.finalPrice*0.5).toFixed(0), pay2=(res.finalPrice*0.4).toFixed(0), pay3=(res.finalPrice*0.1).toFixed(0);
   var extras=(+(res.customTotal||0))+(+(res.sinksTotal||0));
   return '<div id="quote-doc" style="font-family:Tajawal,sans-serif;color:#1a1a1a;background:#fff;padding:40px;position:relative;max-width:800px;margin:0 auto">'+
-    '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:120px;font-weight:800;color:rgba(201,168,76,0.06);z-index:0;pointer-events:none;white-space:nowrap">مطابخ العيسى</div>'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a84c;padding-bottom:20px;margin-bottom:24px;position:relative;z-index:1">'+
-      '<div><h1 style="color:#0a8f5c;font-size:28px;margin:0">🍳 مطابخ العيسى</h1><div style="color:#888;font-size:13px;margin-top:4px">SLKR Follow Up System — الكويت</div></div>'+
-      '<div style="background:#0a8f5c;color:#fff;padding:8px 16px;border-radius:10px;font-weight:700;font-size:13px">عرض سعر رسمي</div></div>'+
+    quoteBrandHTML(true)+
+    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a84c;padding-bottom:12px;margin-bottom:14px;position:relative;z-index:1">'+
+      quoteBrandHTML(false)+
+      '<div style="background:#fff;color:#176044;border:1px solid #176044;padding:8px 16px;border-radius:10px;font-weight:700;font-size:13px">عرض سعر رسمي</div></div>'+
     '<div style="margin-bottom:20px;position:relative;z-index:1"><h2 style="font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px">بيانات العميل</h2>'+
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px">'+
         '<div style="padding:6px 0"><b style="color:#555">الاسم:</b> '+pEsc(c.name)+'</div>'+
@@ -7365,7 +7379,8 @@ function _buildQuoteHTML(c,res,liveData){
         '<div style="padding:6px 0"><b style="color:#555">تاريخ العرض:</b> '+fmt(today)+'</div></div></div>'+
     '<div style="margin-bottom:20px;position:relative;z-index:1"><h2 style="font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px">ملخص المطبخ</h2>'+
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px">'+
-        (kitSummary?'<div style="grid-column:1/3;padding:6px 0"><b style="color:#555">الأنواع:</b> '+pEsc(kitSummary)+'</div>':'')+
+        quoteMetersHTML(res)+
+    (kitSummary?'<div style="grid-column:1/3;padding:6px 0"><b style="color:#555">الأنواع:</b> '+pEsc(kitSummary)+'</div>':'')+
         (_quoteAddonNames(c,liveData).length?'<div style="grid-column:1/3;padding:6px 0"><b style="color:#555">الإضافات والمحتويات:</b><br><span style="line-height:2">'+_quoteAddonNames(c,liveData).map(function(n){return pEsc(n);}).join(' • ')+'</span></div>':'')+
       '</div></div>'+
     (res.discountPct>0?'<div style="margin-bottom:20px;position:relative;z-index:1"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px">'+
@@ -7373,7 +7388,7 @@ function _buildQuoteHTML(c,res,liveData){
         '<div style="padding:6px 0"><b style="color:#555">نسبة الخصم:</b> '+res.discountPct+'% (- '+res.discountAmount.toFixed(0)+' د.ك)</div>'+
         (extras>0?'<div style="grid-column:1/3;padding:6px 0;color:#0a8f5c"><b>✨ بنود ومغاسل (بدون خصم):</b> + '+extras.toFixed(0)+' د.ك</div>':'')+
       '</div></div>':'')+
-    '<div style="background:linear-gradient(135deg,#0a8f5c,#0d7a50);color:#fff;padding:24px;border-radius:16px;text-align:center;margin:20px 0;position:relative;z-index:1">'+
+    '<div style="background:linear-gradient(135deg,#0a8f5c,#0d7a50);color:#fff;padding:14px;border-radius:10px;text-align:center;margin:12px 0;position:relative;position:relative;z-index:1">'+
       '<div style="font-size:14px;opacity:0.9">السعر النهائي شامل</div><div style="font-size:42px;font-weight:800;margin-top:6px">'+res.finalPrice.toFixed(0)+' <span style="font-size:20px">د.ك</span></div></div>'+
     '<div style="margin-bottom:20px;position:relative;z-index:1"><h2 style="font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px">جدول الدفعات</h2>'+
       '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px"><tr style="background:#f5f5f5"><th style="padding:10px;border:1px solid #ddd">الدفعة</th><th style="padding:10px;border:1px solid #ddd">النسبة</th><th style="padding:10px;border:1px solid #ddd">المبلغ</th><th style="padding:10px;border:1px solid #ddd">التوقيت</th></tr>'+
@@ -7382,7 +7397,7 @@ function _buildQuoteHTML(c,res,liveData){
       '<tr><td style="padding:10px;border:1px solid #ddd;text-align:center">الأخيرة</td><td style="padding:10px;border:1px solid #ddd;text-align:center">10%</td><td style="padding:10px;border:1px solid #ddd;text-align:center">'+pay3+' د.ك</td><td style="padding:10px;border:1px solid #ddd;text-align:center">عند التسليم</td></tr></table></div>'+
     '<div style="margin-bottom:20px;position:relative;z-index:1"><h2 style="font-size:16px;color:#c9a84c;border-right:4px solid #c9a84c;padding-right:10px;margin-bottom:10px">الشروط والأحكام</h2>'+
       '<div style="font-size:12px;color:#666;line-height:1.8;background:#faf8f0;padding:16px;border-radius:12px">'+
-      '• هذا العرض صالح لمدة '+PRICING_CONFIG.quoteValidityDays+' أيام (حتى '+fmt(expiry)+').<br>• الأسعار شاملة التصنيع والتركيب.<br>• مدة التنفيذ 60 يوم عمل تبدأ من القياس النهائي.<br>• القياس النهائي بعد اكتمال الأرضيات والبياض والتمديدات.<br>• تأخر جاهزية الموقع مسؤولية العميل.</div></div>'+
+      quoteTermsHTML(today)+'</div></div>'+
     '<div style="margin-top:30px;text-align:center;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:16px;position:relative;z-index:1">© '+today.getFullYear()+' مطابخ العيسى — جميع الحقوق محفوظة<br>تم الإصدار بواسطة: '+pEsc(currentUser?currentUser.name:'النظام')+'</div>'+
   '</div>';
 }
@@ -15807,3 +15822,4 @@ function frRender(){
 
 <div id="_slkr_fp" data-owner="SALEH-AL-JASEM-KW-2026" data-license="PROPRIETARY — ALL RIGHTS RESERVED" style="display: none;">{"system":"SLKR Follow Up System","version":"1.0.0","owner":"صالح الجاسم (بو صقر)","ownerId":"SALEH-AL-JASEM-KW-2026","company":"شركة مطابخ العيسى","country":"الكويت","created":"2026-04-22","license":"PROPRIETARY — ALL RIGHTS RESERVED","hash":"U0xLUi1CT1NBUVItMjAyNg==","legal":"Protected by intellectual property laws. Unauthorized copying prohibited.","legalAr":"هذا النظام محمي بموجب قوانين حماية الملكية الفكرية. أي نسخ أو تعديل بدون إذن يعرّض صاحبه للمساءلة القانونية."}</div><div id="notif-ring" class="notif-ring"><div class="notif-ring-ico">🔔</div><div class="notif-ring-body"><div class="notif-ring-title"></div><div class="notif-ring-sub"></div></div><button class="notif-close" onclick="this.parentElement.classList.remove(&#39;show&#39;)">✕</button></div></body><div data-slkr-serial="KW2026SLKR001" data-slkr-owner="Saleh Al-Jasem (صالح الجاسم) Bo Sager" data-slkr-company="Al-Essa Kitchens Co. (شركة العيسى للمطابخ)" data-slkr-country="Kuwait (الكويت)" data-slkr-created="2026-04-19" data-slkr-hash="7f3a9b2e4d1c6f8a0e2b4d6c" data-slkr-protected="true" data-slkr-license="PROPRIETARY — ALL RIGHTS RESERVED" style="position: absolute; width: 0px; height: 0px; overflow: hidden; opacity: 0; pointer-events: none;">SLKR Follow Up System © 2026 Saleh Al-Jasem. Unauthorized copying, distribution, or modification is strictly prohibited and subject to legal action under Kuwait and international intellectual property laws. Serial: KW2026SLKR001</div>
 </html>
+
