@@ -5457,6 +5457,12 @@ const KIT_PHASES=[
   {n:1,l:'تواصل أولي'},{n:5,l:'تصميم'},{n:6,l:'اعتماد العميل'},{n:7,l:'عقد وسلفة'},{n:8,l:'قياس نهائي'},{n:12,l:'منتهي'}
 ];
 
+const KIT_NAMES=[
+  'المطبخ الرئيسي','مطبخ الخدمة','مطبخ السرداب',
+  'مطبخ شقة دور أول','مطبخ شقة دور ثاني','مطبخ شقة دور ثالث',
+  'مطبخ السطح','مطبخ خارجي','أخرى'
+];
+
 async function loadClientKitchens(clientId){
   const el=document.getElementById('kitchens-list-'+clientId);
   if(!el)return;
@@ -5480,7 +5486,7 @@ async function loadClientKitchens(clientId){
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
-      ${rows.map(r=>`<button class="doc-tab kit-sub-tab ${r.kitchen_no===1?'active':''}" onclick="showKitTab(${clientId},${r.id},this)">اعتماد ${r.kitchen_no}</button>`).join('')}
+      ${rows.map(r=>`<button class="doc-tab kit-sub-tab ${r.kitchen_no===1?'active':''}" onclick="showKitTab(${clientId},${r.id},this)">${r.kitchen_name||'اعتماد '+r.kitchen_no}</button>`).join('')}
       <button class="btn-ghost btn-sm" onclick="addNewKitchen(${clientId})" style="color:var(--g);border-color:var(--gbd)">➕ اعتماد جديد</button>
     </div>
     ${rows.map((r,i)=>renderKitCard(r,clientId,i===0)).join('')}
@@ -5490,16 +5496,57 @@ async function loadClientKitchens(clientId){
 async function addNewKitchen(clientId){
   const rows=await dbFetchKitchens(clientId);
   const nextNo=(rows.length?Math.max(...rows.map(r=>r.kitchen_no)):0)+1;
+  // اختيار اسم المطبخ — استبعاد الأسماء المستخدمة (ما عدا "أخرى")
+  const usedNames=rows.map(r=>r.kitchen_name).filter(Boolean);
+  const available=KIT_NAMES.filter(n=>n==='أخرى'||!usedNames.includes(n));
+  const chosen=await pickKitchenName(available);
+  if(!chosen)return;
   const c=clients.find(x=>x.id===clientId);
   const {error}=await sb.from('kitchens').insert({
-    client_id:clientId,kitchen_no:nextNo,contract:0,appliances:0,collected:0,pay1:0,pay2:0,pay3:0,
+    client_id:clientId,kitchen_no:nextNo,kitchen_name:chosen,contract:0,appliances:0,collected:0,pay1:0,pay2:0,pay3:0,
     phase:1,stage:'تواصل أولي',site:'غير جاهز',pay_status:'غير مدفوع',status:'قيد التجهيز',units:1,
     client_phone:c?c.phone:''
   });
   if(error){toast('⚠️ فشل إضافة الاعتماد','err');console.error(error);return;}
-  addAuditLog('kitchen_add','🍳 إضافة اعتماد جديد #'+nextNo+' لـ '+(c?c.name:''),clientId);
-  toast('✅ تمت إضافة اعتماد '+nextNo);
+  addAuditLog('kitchen_add','🍳 إضافة اعتماد جديد: '+chosen+' لـ '+(c?c.name:''),clientId);
+  toast('✅ تمت إضافة: '+chosen);
   loadClientKitchens(clientId);
+}
+
+function pickKitchenName(available){
+  return new Promise(resolve=>{
+    const overlay=document.createElement('div');
+    overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center';
+    overlay.innerHTML='<div style="background:var(--bg,#fff);border-radius:16px;padding:24px;width:340px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
+      '<div style="font-size:15px;font-weight:800;margin-bottom:16px;text-align:center">🍳 اختر نوع المطبخ</div>'+
+      '<div id="kit-name-list" style="display:flex;flex-direction:column;gap:8px">'+
+      available.map(n=>'<button class="btn-ghost" style="padding:10px;text-align:right;font-size:13px;border-radius:10px" data-kn="'+n+'">'+n+'</button>').join('')+
+      '</div>'+
+      '<div style="margin-top:12px"><input type="text" id="kit-name-custom" placeholder="أو اكتب اسم مخصص..." style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:13px;background:var(--bg,#fff)"></div>'+
+      '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">'+
+      '<button id="kit-name-cancel" class="btn-ghost btn-sm" style="color:var(--re)">إلغاء</button>'+
+      '<button id="kit-name-ok" class="btn-p btn-sm">✅ تأكيد</button></div></div>';
+    document.body.appendChild(overlay);
+    var selected='';
+    overlay.querySelectorAll('[data-kn]').forEach(btn=>{
+      btn.onclick=()=>{
+        overlay.querySelectorAll('[data-kn]').forEach(b=>b.style.background='');
+        btn.style.background='rgba(10,143,92,.15)';
+        selected=btn.dataset.kn;
+        document.getElementById('kit-name-custom').value='';
+      };
+    });
+    document.getElementById('kit-name-custom').oninput=function(){
+      if(this.value.trim()){selected='';overlay.querySelectorAll('[data-kn]').forEach(b=>b.style.background='');}
+    };
+    document.getElementById('kit-name-cancel').onclick=()=>{overlay.remove();resolve(null);};
+    document.getElementById('kit-name-ok').onclick=()=>{
+      const custom=document.getElementById('kit-name-custom').value.trim();
+      const final=custom||selected;
+      if(!final){toast('⚠️ اختر نوع المطبخ أو اكتب اسم','err');return;}
+      overlay.remove();resolve(final);
+    };
+  });
 }
 
 async function deleteKitchen(kitId,clientId,kitNo){
@@ -5521,7 +5568,7 @@ async function printSingleKitchen(kitId,clientId){
   const remaining=(+r.contract||0)-paid;
   const w=window.open('','_blank');
   w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
-  <title>اعتماد رقم ${r.kitchen_no} — ${c?c.name:''}</title>
+  <title>${r.kitchen_name||'اعتماد رقم '+r.kitchen_no}${r.kitchen_note?' ('+r.kitchen_note+')':''} — ${c?c.name:''}</title>
   <style>
     body{font-family:'Tahoma',Arial,sans-serif;padding:30px;color:#222}
     .hdr{text-align:center;border-bottom:3px solid #b8860b;padding-bottom:14px;margin-bottom:20px}
@@ -5538,12 +5585,12 @@ async function printSingleKitchen(kitId,clientId){
   </style></head><body>
   <div class="hdr">
     <h1>مطابخ العيسى — SLKR</h1>
-    <p>اعتماد رقم ${r.kitchen_no} — ${c?c.name:''}</p>
+    <p>${r.kitchen_name||'اعتماد رقم '+r.kitchen_no}${r.kitchen_note?' ('+r.kitchen_note+')':''} — ${c?c.name:''}</p>
     <p>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-KW')}</p>
   </div>
   <div class="stitle">بيانات العميل</div>
-  <table><tr><th>الاسم</th><th>الهاتف</th><th>رقم الاعتماد</th></tr>
-  <tr><td>${c?c.name:''}</td><td dir="ltr">${r.client_phone||(c?c.phone:'')}</td><td>${r.kitchen_no}</td></tr></table>
+  <table><tr><th>الاسم</th><th>الهاتف</th><th>المطبخ</th><th>رقم الاعتماد</th></tr>
+  <tr><td>${c?c.name:''}</td><td dir="ltr">${r.client_phone||(c?c.phone:'')}</td><td>${r.kitchen_name||'—'}${r.kitchen_note?' ('+r.kitchen_note+')':''}</td><td>${r.kitchen_no}</td></tr></table>
   <div class="stitle">التفاصيل المالية — بالدينار الكويتي</div>
   <table><tr><th>قيمة العقد</th><th>الأجهزة</th><th>المحصّل</th><th>المتبقي</th></tr>
   <tr><td style="font-weight:800">${(+r.contract||0).toFixed(3)}</td><td>${(+r.appliances||0).toFixed(3)}</td><td style="font-weight:800;color:#1a7a3a">${paid.toFixed(3)}</td><td style="font-weight:800;color:#c0392b">${remaining.toFixed(3)}</td></tr></table>
@@ -5584,8 +5631,12 @@ function renderKitCard(r,clientId,visible){
   const applTotal=appl.reduce((s,a)=>s+(+a.total||0),0);
   return `<div class="gc kit-card" id="kit-card-${r.id}" style="padding:16px;margin-bottom:14px;${visible?'':'display:none'}">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div style="font-size:14px;font-weight:800;color:var(--accent)">🍳 اعتماد رقم ${r.kitchen_no}</div>
+      <div style="font-size:14px;font-weight:800;color:var(--accent)">🍳 ${r.kitchen_name||'اعتماد رقم '+r.kitchen_no}</div>
       <span class="badge bg-b">${r.stage||'—'}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div><div style="font-size:11px;color:var(--mt)">نوع المطبخ</div><select class="fsl" id="kit-name-${r.id}">${KIT_NAMES.map(n=>`<option value="${n}" ${r.kitchen_name===n?'selected':''}>${n}</option>`).join('')}${(r.kitchen_name&&!KIT_NAMES.includes(r.kitchen_name))?`<option value="${r.kitchen_name}" selected>${r.kitchen_name}</option>`:''}</select></div>
+      <div><div style="font-size:11px;color:var(--mt)">ملاحظة المطبخ (يمين/يسار/إلخ)</div><input class="fi" id="kit-note-label-${r.id}" type="text" placeholder="مثال: شقة يمين" value="${pEsc(r.kitchen_note||'')}"></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
       <div><div style="font-size:11px;color:var(--mt)">قيمة العقد</div><input class="fi" id="kit-contract-${r.id}" type="number" step="0.001" value="${r.contract||0}"></div>
@@ -5637,7 +5688,8 @@ async function saveKitCard(kitId,clientId){
   const upd={
     contract, appliances:+g('kit-appl-'+kitId).value||0, units:+g('kit-units-'+kitId).value||1,
     pay1, pay2, pay3, collected, phase:phaseVal, stage:stageLabel,
-    site:g('kit-site-'+kitId).value, pay_status:payStatus, notes:g('kit-notes-'+kitId).value
+    site:g('kit-site-'+kitId).value, pay_status:payStatus, notes:g('kit-notes-'+kitId).value,
+    kitchen_name:g('kit-name-'+kitId).value, kitchen_note:g('kit-note-label-'+kitId)?g('kit-note-label-'+kitId).value:''
   };
   const {error}=await sb.from('kitchens').update(upd).eq('id',kitId);
   if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
