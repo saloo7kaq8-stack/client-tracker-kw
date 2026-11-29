@@ -5548,7 +5548,7 @@ async function deleteKitchen(kitId,clientId,kitNo){
   const {data,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
   if(error||!data){toast('⚠️ تعذّر جلب بيانات الاعتماد','err');return;}
   const c=clients.find(x=>x.id===clientId);
-  function readKitchenItems(value) { if (typeof value === 'string') { try { value = JSON.parse(value); } catch { return []; } } return Array.isArray(value) ? value : []; } async function printSingleKitchen(kitId,clientId){
+  const mats=readKitchenItems(r.mats); const appl=readKitchenItems(r.appl);
   const paid=(+r.pay1||0)+(+r.pay2||0)+(+r.pay3||0);
   const remaining=(+r.contract||0)-paid;
   const w=window.open('','_blank');
@@ -5611,7 +5611,7 @@ function showKitTab(clientId,kitId,btn){
 function renderKitCard(r,clientId,visible){
   const paid=(+r.pay1||0)+(+r.pay2||0)+(+r.pay3||0);
   const remaining=(+r.contract||0)-paid;
-  const r={...data,mats:readKitchenItems(data.mats),appl:readKitchenItems(data.appl)};
+  units:1, mats:[], appl:[], notes:notes,
   const matsTotal=mats.reduce((s,m)=>s+(+m.total||0),0);
   const applTotal=appl.reduce((s,a)=>s+(+a.total||0),0);
   return `<div class="gc kit-card" id="kit-card-${r.id}" style="padding:16px;margin-bottom:14px;${visible?'':'display:none'}">
@@ -5973,7 +5973,7 @@ async function submitAddendum(parentKitId, clientId, addNo){
     kitchen_note:'ملحق عقد: '+reason,
     contract:contractVal, appliances:0, pay1:0, pay2:0, pay3:0, collected:0,
     phase:1, stage:'', site:'غير جاهز', pay_status:'غير مدفوع', status:'قيد التجهيز',
-    const mats=readKitchenItems(r.mats); const appl=readKitchenItems(r.appl);
+    
     contract_date:today, contract_duration:duration, contract_no:parentKit?.contract_no||'',
     parent_kitchen_id:parentKitId, is_addendum:true, addendum_no:addNo, addendum_reason:reason
   };
