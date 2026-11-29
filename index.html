@@ -5634,9 +5634,16 @@ function renderKitCard(r,clientId,visible){
       <div style="font-size:14px;font-weight:800;color:var(--accent)">🍳 ${r.kitchen_name||'اعتماد رقم '+r.kitchen_no}</div>
       <span class="badge bg-b">${r.stage||'—'}</span>
     </div>
+    ${r.is_addendum?`<div style="background:linear-gradient(135deg,#f0e6ff,#e8d5f5);border:1px solid #c9a0dc;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:11px;display:flex;align-items:center;gap:6px"><span>📎</span><b>ملحق عقد رقم ${r.addendum_no||1}</b> — مرتبط بالعقد الأصلي${r.addendum_reason?' — السبب: '+r.addendum_reason:''}</div>`:''}
+    ${(()=>{if(!r.contract_date)return '';const exp=new Date(r.contract_date);exp.setMonth(exp.getMonth()+(r.contract_duration||12));const now=new Date();const isExp=now>exp;const daysLeft=Math.ceil((exp-now)/(1000*60*60*24));return isExp?'<div style="background:linear-gradient(135deg,#ffe0e0,#ffd0d0);border:1px solid #e74c3c;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:11px;display:flex;align-items:center;gap:6px"><span>⚠️</span><b style="color:#c0392b">العقد منتهي</b> — انتهى بتاريخ '+exp.toLocaleDateString('ar-KW')+'</div>':'<div style="background:linear-gradient(135deg,#e0ffe0,#d0f5d0);border:1px solid #27ae60;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:11px;display:flex;align-items:center;gap:6px"><span>✅</span><b style="color:#1a7a3a">العقد ساري</b> — ينتهي بعد '+daysLeft+' يوم ('+exp.toLocaleDateString('ar-KW')+')</div>';})()}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
       <div><div style="font-size:11px;color:var(--mt)">نوع المطبخ</div><select class="fsl" id="kit-name-${r.id}">${KIT_NAMES.map(n=>`<option value="${n}" ${r.kitchen_name===n?'selected':''}>${n}</option>`).join('')}${(r.kitchen_name&&!KIT_NAMES.includes(r.kitchen_name))?`<option value="${r.kitchen_name}" selected>${r.kitchen_name}</option>`:''}</select></div>
       <div><div style="font-size:11px;color:var(--mt)">ملاحظة المطبخ (يمين/يسار/إلخ)</div><input class="fi" id="kit-note-label-${r.id}" type="text" placeholder="مثال: شقة يمين" value="${pEsc(r.kitchen_note||'')}"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+      <div><div style="font-size:11px;color:var(--mt)">رقم العقد</div><input class="fi" id="kit-contractno-${r.id}" type="text" placeholder="مثال: 463" value="${pEsc(r.contract_no||'')}"></div>
+      <div><div style="font-size:11px;color:var(--mt)">تاريخ العقد</div><input class="fi" id="kit-contractdate-${r.id}" type="date" value="${r.contract_date||''}"></div>
+      <div><div style="font-size:11px;color:var(--mt)">مدة العقد (شهر)</div><input class="fi" id="kit-contractdur-${r.id}" type="number" min="1" value="${r.contract_duration||12}"></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
       <div><div style="font-size:11px;color:var(--mt)">قيمة العقد</div><input class="fi" id="kit-contract-${r.id}" type="number" step="0.001" value="${r.contract||0}"></div>
@@ -5669,7 +5676,8 @@ function renderKitCard(r,clientId,visible){
       ${appl.length?`<div style="font-size:11px;color:var(--mt)">${appl.length} جهاز — إجمالي ${applTotal.toFixed(3)} د.ك</div>`:`<div style="font-size:11px;color:var(--mt)">لا توجد أجهزة مختارة بعد</div>`}
     </div>
     <div><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات</div><textarea class="fta" id="kit-notes-${r.id}" rows="2">${r.notes||''}</textarea></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+      ${r.is_addendum?`<button class="btn-ghost btn-sm" onclick="printAddendum(${r.id},${clientId})" style="color:#8e44ad;border-color:#8e44ad">🖨️ طباعة الملحق</button>`:`<button class="btn-ghost btn-sm" onclick="addAddendum(${r.id},${clientId})" style="color:#8e44ad;border-color:#8e44ad">📎 إضافة ملحق</button>`}
       <button class="btn-ghost btn-sm" onclick="printSingleKitchen(${r.id},${clientId})">🖨️ طباعة هذا الاعتماد</button>
       <button class="btn-ghost btn-sm" onclick="deleteKitchen(${r.id},${clientId},${r.kitchen_no})" style="color:var(--re);border-color:var(--re)">🗑️ حذف الاعتماد</button>
       <button class="btn-p btn-sm" onclick="saveKitCard(${r.id},${clientId})">💾 حفظ هذا الاعتماد</button>
@@ -5689,7 +5697,10 @@ async function saveKitCard(kitId,clientId){
     contract, appliances:+g('kit-appl-'+kitId).value||0, units:+g('kit-units-'+kitId).value||1,
     pay1, pay2, pay3, collected, phase:phaseVal, stage:stageLabel,
     site:g('kit-site-'+kitId).value, pay_status:payStatus, notes:g('kit-notes-'+kitId).value,
-    kitchen_name:g('kit-name-'+kitId).value, kitchen_note:g('kit-note-label-'+kitId)?g('kit-note-label-'+kitId).value:''
+    kitchen_name:g('kit-name-'+kitId).value, kitchen_note:g('kit-note-label-'+kitId)?g('kit-note-label-'+kitId).value:'',
+    contract_no:g('kit-contractno-'+kitId)?g('kit-contractno-'+kitId).value:'',
+    contract_date:g('kit-contractdate-'+kitId)?g('kit-contractdate-'+kitId).value||null:null,
+    contract_duration:g('kit-contractdur-'+kitId)?+g('kit-contractdur-'+kitId).value||12:12
   };
   const {error}=await sb.from('kitchens').update(upd).eq('id',kitId);
   if(error){toast('⚠️ فشل الحفظ','err');console.error(error);return;}
@@ -5698,6 +5709,137 @@ async function saveKitCard(kitId,clientId){
   loadClientKitchens(clientId);
 }
 
+
+// ══════════════════════════════════════
+// 📎 ملحق العقد — Contract Addendum
+// ══════════════════════════════════════
+async function addAddendum(parentKitId, clientId){
+  const c = clients.find(x=>x.id===clientId);
+  if(!c){toast('⚠️ العميل غير موجود','err');return;}
+  // جلب بيانات العقد الأصلي
+  const {data:parentKit,error:pErr} = await sb.from('kitchens').select('*').eq('id',parentKitId).single();
+  if(pErr||!parentKit){toast('⚠️ تعذّر جلب بيانات العقد الأصلي','err');return;}
+  // حساب عدد الملحقات الموجودة
+  const {data:existingAdd} = await sb.from('kitchens').select('id').eq('parent_kitchen_id',parentKitId).eq('is_addendum',true);
+  const addNo = (existingAdd?existingAdd.length:0)+1;
+  // عرض نافذة إدخال سبب الملحق والقيمة الجديدة
+  const ov=document.createElement('div');ov.className='ov open';ov.id='ov-addendum';
+  ov.onclick=function(e){if(e.target===ov){ov.classList.remove('open');setTimeout(()=>ov.remove(),300);}};
+  ov.innerHTML=`<div class="modal" style="max-width:500px">
+    <div class="mh"><span>📎 إضافة ملحق عقد رقم ${addNo}</span><button class="mc" onclick="document.getElementById('ov-addendum').classList.remove('open');setTimeout(()=>document.getElementById('ov-addendum')?.remove(),300)">✕</button></div>
+    <div class="mb" style="padding:16px">
+      <div style="background:var(--sf2);border-radius:8px;padding:10px;margin-bottom:12px;font-size:11px">
+        <div><b>العقد الأصلي:</b> رقم ${parentKit.contract_no||'—'} | ${parentKit.kitchen_name||'اعتماد '+parentKit.kitchen_no}</div>
+        <div><b>تاريخ العقد:</b> ${parentKit.contract_date||'—'} | <b>القيمة:</b> ${(+parentKit.contract||0).toFixed(3)} د.ك</div>
+        <div><b>العميل:</b> ${c.name}</div>
+      </div>
+      <div style="margin-bottom:10px"><div style="font-size:11px;color:var(--mt);margin-bottom:4px">سبب الملحق / التجديد</div>
+        <select class="fsl" id="add-reason-sel" onchange="document.getElementById('add-reason-custom').style.display=this.value==='أخرى'?'':'none'">
+          <option value="تجديد العقد بعد انتهاء المدة">تجديد العقد بعد انتهاء المدة</option>
+          <option value="تعديل المواصفات">تعديل المواصفات</option>
+          <option value="أعمال إضافية">أعمال إضافية</option>
+          <option value="تعديل الأسعار">تعديل الأسعار</option>
+          <option value="أخرى">أخرى</option>
+        </select>
+        <input class="fi" id="add-reason-custom" type="text" placeholder="اكتب السبب..." style="display:none;margin-top:6px">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div><div style="font-size:11px;color:var(--mt)">قيمة الملحق (د.ك)</div><input class="fi" id="add-contract" type="number" step="0.001" value="0"></div>
+        <div><div style="font-size:11px;color:var(--mt)">مدة الملحق (شهر)</div><input class="fi" id="add-duration" type="number" min="1" value="12"></div>
+      </div>
+      <div style="margin-bottom:10px"><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات الملحق</div>
+        <textarea class="fta" id="add-notes" rows="3" placeholder="تفاصيل إضافية..."></textarea>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-ghost btn-sm" onclick="document.getElementById('ov-addendum').classList.remove('open');setTimeout(()=>document.getElementById('ov-addendum')?.remove(),300)">إلغاء</button>
+        <button class="btn-p btn-sm" onclick="submitAddendum(${parentKitId},${clientId},${addNo})">📎 إنشاء الملحق</button>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+async function submitAddendum(parentKitId, clientId, addNo){
+  const reasonSel=document.getElementById('add-reason-sel').value;
+  const reasonCustom=document.getElementById('add-reason-custom').value;
+  const reason=reasonSel==='أخرى'?reasonCustom:reasonSel;
+  const contractVal=+document.getElementById('add-contract').value||0;
+  const duration=+document.getElementById('add-duration').value||12;
+  const notes=document.getElementById('add-notes').value;
+  const c=clients.find(x=>x.id===clientId);
+  // جلب بيانات العقد الأصلي
+  const {data:parentKit}=await sb.from('kitchens').select('contract_no,kitchen_name,kitchen_no,client_phone').eq('id',parentKitId).single();
+  const today=new Date().toISOString().split('T')[0];
+  const ins={
+    client_id:clientId, client_phone:parentKit?.client_phone||c?.phone||'',
+    kitchen_no:addNo*100+parentKit.kitchen_no, kitchen_name:(parentKit?.kitchen_name||'اعتماد')+' — ملحق '+addNo,
+    kitchen_note:'ملحق عقد: '+reason,
+    contract:contractVal, appliances:0, pay1:0, pay2:0, pay3:0, collected:0,
+    phase:1, stage:'', site:'غير جاهز', pay_status:'غير مدفوع', status:'قيد التجهيز',
+    units:1, mats:'[]', appl:'[]', notes:notes,
+    contract_date:today, contract_duration:duration, contract_no:parentKit?.contract_no||'',
+    parent_kitchen_id:parentKitId, is_addendum:true, addendum_no:addNo, addendum_reason:reason
+  };
+  const {error}=await sb.from('kitchens').insert(ins);
+  if(error){toast('⚠️ فشل إنشاء الملحق','err');console.error(error);return;}
+  document.getElementById('ov-addendum')?.classList.remove('open');
+  setTimeout(()=>document.getElementById('ov-addendum')?.remove(),300);
+  addAuditLog('addendum','📎 إنشاء ملحق عقد رقم '+addNo+' للاعتماد #'+parentKitId,clientId);
+  toast('✅ تم إنشاء ملحق العقد رقم '+addNo);
+  loadClientKitchens(clientId);
+}
+
+async function printAddendum(kitId, clientId){
+  const {data:r,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(error||!r){toast('⚠️ تعذّر جلب بيانات الملحق','err');return;}
+  const c=clients.find(x=>x.id===clientId);
+  // جلب بيانات العقد الأصلي
+  let parentKit=null;
+  if(r.parent_kitchen_id){
+    const {data:pk}=await sb.from('kitchens').select('*').eq('id',r.parent_kitchen_id).single();
+    parentKit=pk;
+  }
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+  <title>ملحق عقد رقم ${r.addendum_no} — ${c?c.name:''}</title>
+  <style>
+    body{font-family:'Tahoma',Arial,sans-serif;padding:30px;color:#222}
+    .hdr{text-align:center;border-bottom:3px solid #8e44ad;padding-bottom:14px;margin-bottom:20px}
+    .hdr h1{margin:0;font-size:22px;color:#6c3483}
+    .hdr p{margin:4px 0;font-size:12px;color:#666}
+    .stitle{background:#f0e6ff;padding:6px 12px;font-weight:800;font-size:13px;margin:16px 0 8px;border-right:4px solid #8e44ad}
+    table{width:100%;border-collapse:collapse;margin-bottom:10px}
+    th,td{border:1px solid #ddd;padding:8px;font-size:12px;text-align:center}
+    th{background:#f5eeff}
+    .notes{border:1px solid #ddd;padding:10px;min-height:30px;font-size:12px;border-radius:6px}
+    .sig{display:flex;justify-content:space-between;margin-top:40px}
+    .sig div{width:45%;text-align:center;border-top:1px solid #999;padding-top:6px;font-size:12px}
+    @media print{body{padding:10px}button{display:none!important}}
+  </style></head><body>
+  <div class="hdr">
+    <h1>مطابخ العيسى — ملحق عقد</h1>
+    <p>ملحق رقم ${r.addendum_no} — مرتبط بالعقد رقم ${r.contract_no||'—'}</p>
+    <p>تاريخ الملحق: ${r.contract_date||new Date().toLocaleDateString('ar-KW')}</p>
+  </div>
+  <div class="stitle">بيانات العقد الأصلي</div>
+  <table><tr><th>رقم العقد</th><th>تاريخ العقد</th><th>المطبخ</th><th>قيمة العقد</th></tr>
+  <tr><td>${parentKit?.contract_no||r.contract_no||'—'}</td><td>${parentKit?.contract_date||'—'}</td><td>${parentKit?.kitchen_name||'—'}</td><td>${(+(parentKit?.contract||0)).toFixed(3)} د.ك</td></tr></table>
+  <div class="stitle">بيانات العميل</div>
+  <table><tr><th>الاسم</th><th>الهاتف</th></tr>
+  <tr><td>${c?c.name:''}</td><td dir="ltr">${r.client_phone||(c?c.phone:'')}</td></tr></table>
+  <div class="stitle">تفاصيل الملحق</div>
+  <table><tr><th>سبب الملحق</th><th>قيمة الملحق</th><th>مدة الملحق</th></tr>
+  <tr><td>${r.addendum_reason||'—'}</td><td>${(+r.contract||0).toFixed(3)} د.ك</td><td>${r.contract_duration||12} شهر</td></tr></table>
+  ${r.notes?`<div class="stitle">ملاحظات</div><div class="notes">${r.notes}</div>`:''}
+  <div class="stitle">الشروط</div>
+  <div class="notes" style="font-size:10px;line-height:1.8">
+  يعتبر هذا الملحق جزءاً لا يتجزأ من العقد الأصلي رقم (${r.contract_no||'—'}) وتنطبق عليه جميع شروط ومواصفات العقد الأصلي ما لم يذكر خلاف ذلك كتابياً. يتم احتساب فترة التوريد المنصوص عليها من تاريخ استيفاء الاعتماد المطلوب لمواصفات الأعمال الإضافية واستيفاء الدفعات المطلوبة.
+  </div>
+  <div class="sig"><div>الطرف الأول: شركة العيسى للمطابخ<br><br>التوقيع: ............................</div><div>الطرف الثاني: ${c?c.name:''}<br><br>التوقيع: ............................</div></div>
+  <div style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:7px 28px;background:#8e44ad;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:12px">🖨️ طباعة الملحق</button></div>
+  </body></html>`);
+  w.document.close();
+}
 
 // ══════════════════════════════════════
 // 💲 نظام التسعير الاحترافي — SLKR
