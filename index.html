@@ -5662,8 +5662,9 @@ function renderKitCard(r,clientId,visible){
     </div>
     <div><div style="font-size:11px;color:var(--mt);margin-bottom:4px">ملاحظات</div><textarea class="fta" id="kit-notes-${r.id}" rows="2">${r.notes||''}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+      <button class="btn-p btn-sm" onclick="openKitchenApproval(${r.id},${clientId})" style="background:var(--accent)">📋 فتح الاعتماد</button>
       ${r.is_addendum?`<button class="btn-ghost btn-sm" onclick="printAddendum(${r.id},${clientId})" style="color:#8e44ad;border-color:#8e44ad">🖨️ طباعة الملحق</button>`:`<button class="btn-ghost btn-sm" onclick="addAddendum(${r.id},${clientId})" style="color:#8e44ad;border-color:#8e44ad">📎 إضافة ملحق</button>`}
-      <button class="btn-ghost btn-sm" onclick="printSingleKitchen(${r.id},${clientId})">🖨️ طباعة هذا الاعتماد</button>
+      <button class="btn-ghost btn-sm" onclick="printSingleKitchen(${r.id},${clientId})">🖨️ طباعة</button>
       <button class="btn-ghost btn-sm" onclick="deleteKitchen(${r.id},${clientId},${r.kitchen_no})" style="color:var(--re);border-color:var(--re)">🗑️ حذف الاعتماد</button>
       <button class="btn-p btn-sm" onclick="saveKitCard(${r.id},${clientId})">💾 حفظ هذا الاعتماد</button>
     </div>
@@ -5694,6 +5695,217 @@ async function saveKitCard(kitId,clientId){
   loadClientKitchens(clientId);
 }
 
+
+// ══════════════════════════════════════
+// 📋 اعتماد المطبخ — Per-Kitchen Approval
+// ══════════════════════════════════════
+const KIT_SPEC_FIELDS=[
+  {key:'kitchens',label:'المطابخ المطلوبة'},
+  {key:'alum',label:'قطاع الألمنيوم'},
+  {key:'kitchenColors',label:'ألوان المطبخ'},
+  {key:'lowerCab',label:'لون الخزائن السفلية'},
+  {key:'tallCab',label:'لون الخزائن الطويلة'},
+  {key:'island',label:'لون الجزيرة'},
+  {key:'upper40',label:'لون الخزائن العلوية (عمق 40 سم) مع الباب'},
+  {key:'upper60',label:'لون الخزائن العلوية (عمق 60 سم) مع الباب'},
+  {key:'openCab',label:'لون الخزائن المفتوحة'},
+  {key:'doors',label:'درفات المطبخ'},
+  {key:'handles',label:'المسكات'},
+  {key:'upperHeight',label:'ارتفاع الخزائن العلوية'},
+  {key:'marble',label:'الرخام'},
+  {key:'glass',label:'درفات وشكل الجام'},
+  {key:'sinks',label:'المغاسل'},
+  {key:'chimney',label:'درفات وتلبيس المدخنة'},
+  {key:'baseboard',label:'النعلة السفلية وألوانها'},
+  {key:'crownUp',label:'تاج علوي'},
+  {key:'crownDown',label:'تاج سفلي'},
+  {key:'appliances',label:'الأجهزة'},
+  {key:'lighting',label:'الإضاءة'},
+  {key:'accessories1',label:'الإكسسوارات (1)'},
+  {key:'accessories2',label:'الإكسسوارات (2)'}
+];
+
+async function openKitchenApproval(kitId, clientId){
+  const c=clients.find(x=>x.id===clientId);
+  if(!c){toast('⚠️ العميل غير موجود','err');return;}
+  const {data:kit,error}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(error||!kit){toast('⚠️ تعذّر جلب بيانات المطبخ','err');return;}
+  const sp=kit.specs||{};
+  const statusBadge=kit.approval_status==='approved'?'<span style="color:#0a8f5c;font-weight:700">✅ معتمد</span>':kit.approval_status==='rejected'?'<span style="color:var(--re);font-weight:700">❌ مرفوض</span>':'<span style="color:var(--am);font-weight:700">⏳ بانتظار الاعتماد</span>';
+
+  const ov=document.createElement('div');ov.className='ov open';ov.id='ov-kit-appr';
+  ov.onclick=function(e){if(e.target===ov){ov.classList.remove('open');setTimeout(()=>ov.remove(),300);}};
+  ov.innerHTML=`<div class="modal" style="max-width:800px;max-height:90vh;overflow-y:auto">
+    <div class="mh" style="position:sticky;top:0;z-index:10;background:var(--sf)">
+      <span>📋 اعتماد: ${kit.kitchen_name||'اعتماد '+kit.kitchen_no}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn-ghost btn-sm" onclick="printKitApproval(${kitId},${clientId})">🖨️ طباعة</button>
+        <button class="btn-p btn-sm" onclick="saveKitApproval(${kitId},${clientId})">💾 حفظ</button>
+        <button class="mc" onclick="document.getElementById('ov-kit-appr').classList.remove('open');setTimeout(()=>document.getElementById('ov-kit-appr')?.remove(),300)">✕</button>
+      </div>
+    </div>
+    <div class="mb" style="padding:16px">
+      <!-- بيانات العميل والمطبخ -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div style="background:var(--sf2);border-radius:10px;padding:12px">
+          <div style="font-size:11px;color:var(--mt);margin-bottom:4px">العميل</div>
+          <div style="font-size:14px;font-weight:700">${c.name}</div>
+          <div style="font-size:12px;color:var(--mt)">${c.phone||''}</div>
+        </div>
+        <div style="background:var(--sf2);border-radius:10px;padding:12px">
+          <div style="font-size:11px;color:var(--mt);margin-bottom:4px">المطبخ</div>
+          <div style="font-size:14px;font-weight:700">${kit.kitchen_name||'اعتماد '+kit.kitchen_no}</div>
+          <div style="font-size:12px;color:var(--mt)">عقد رقم: ${kit.contract_no||'—'} | قيمة: ${(+kit.contract||0).toFixed(3)} د.ك</div>
+        </div>
+      </div>
+
+      <!-- حالة الاعتماد -->
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;padding:10px 14px;background:var(--sf2);border-radius:10px">
+        <div style="flex:1"><span style="font-size:12px;font-weight:700">حالة الاعتماد:</span> ${statusBadge}</div>
+        <div><span style="font-size:11px;color:var(--mt)">تاريخ:</span> <input class="fi" type="date" id="ka-date-${kitId}" value="${kit.approval_date||''}" style="width:140px;font-size:12px"></div>
+        <select class="fsl" id="ka-status-${kitId}" style="width:140px;font-size:12px">
+          <option value="pending" ${kit.approval_status==='pending'?'selected':''}>⏳ بانتظار</option>
+          <option value="approved" ${kit.approval_status==='approved'?'selected':''}>✅ معتمد</option>
+          <option value="rejected" ${kit.approval_status==='rejected'?'selected':''}>❌ مرفوض</option>
+        </select>
+      </div>
+
+      <!-- المواصفات الفنية -->
+      <div style="font-size:14px;font-weight:800;color:var(--accent);margin-bottom:10px">📐 المواصفات الفنية التفصيلية</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px">
+        <thead><tr><th style="text-align:right;padding:8px 12px;background:var(--sf3);border:1px solid var(--bd);font-size:12px;width:30%;font-weight:700">العنصر</th><th style="text-align:right;padding:8px 12px;background:var(--sf3);border:1px solid var(--bd);font-size:12px;font-weight:700">التفاصيل</th></tr></thead>
+        <tbody>
+        ${KIT_SPEC_FIELDS.map(f=>'<tr><td style="padding:7px 12px;border:1px solid var(--bd);font-weight:600;font-size:12px;color:var(--tx2);background:var(--sf2)">'+f.label+'</td><td style="padding:3px 6px;border:1px solid var(--bd)"><input class="fi" id="ka-sp-'+f.key+'-'+kitId+'" value="'+(sp[f.key]||'').replace(/"/g,'&quot;')+'" style="border:none;background:transparent;padding:8px;width:100%;font-size:13px" placeholder="أدخل التفاصيل..."></td></tr>').join('')}
+        </tbody>
+      </table>
+
+      <!-- رسمة التصميم -->
+      <div style="font-size:14px;font-weight:800;color:#8b5cf6;margin-bottom:10px">📐 رسمة التصميم</div>
+      <div style="border:2px dashed var(--bd);border-radius:12px;padding:20px;text-align:center;margin-bottom:16px;background:var(--sf2)">
+        <div id="ka-design-preview-${kitId}"></div>
+        <div style="font-size:28px;margin-bottom:6px">✏️</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:4px">رسمة اعتماد المطبخ</div>
+        <div style="font-size:11px;color:var(--mt);margin-bottom:12px">افتح SLKR Draw لرسم المخطط أو ارفع صورة</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button class="btn-ghost btn-sm" onclick="openDrawPad(${clientId})" style="color:#8b5cf6;border-color:#8b5cf6">✒️ افتح SLKR Draw</button>
+          <label class="btn-ghost btn-sm" style="cursor:pointer;color:var(--accent);border-color:var(--accent)">📷 رفع صورة<input type="file" accept="image/*" style="display:none" onchange="uploadKitApprDesign(this,${kitId},${clientId})"></label>
+        </div>
+      </div>
+
+      <!-- التشييك / Checklist -->
+      <div style="font-size:14px;font-weight:800;color:var(--g);margin-bottom:10px">✅ قائمة التحقق</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
+        ${['المقاسات مطابقة','الألوان مطابقة','الدرفات مطابقة','المسكات مطابقة','الرخام مطابق','المغاسل مطابقة','الأجهزة محددة','الإضاءة محددة','الإكسسوارات محددة','التصميم معتمد من العميل','التوقيع على نموذج الاعتماد','الموقع جاهز للقياسات'].map((item,i)=>{
+          const chk=(kit.specs&&kit.specs._checks)?kit.specs._checks[i]:false;
+          return '<label style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--sf2);border-radius:8px;border:1px solid var(--bd);cursor:pointer;font-size:12px"><input type="checkbox" id="ka-chk-'+i+'-'+kitId+'" '+(chk?'checked':'')+' style="width:16px;height:16px">'+item+'</label>';
+        }).join('')}
+      </div>
+
+      <!-- ملاحظات -->
+      <div style="font-size:14px;font-weight:800;color:var(--tx);margin-bottom:8px">📝 ملاحظات الاعتماد</div>
+      <textarea class="fta" id="ka-notes-${kitId}" rows="3" style="margin-bottom:12px" placeholder="ملاحظات إضافية...">${kit.kitchen_note||''}</textarea>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+
+  // Load design images if exist
+  loadKitApprDesigns(kitId);
+}
+
+async function loadKitApprDesigns(kitId){
+  const preview=document.getElementById('ka-design-preview-'+kitId);
+  if(!preview)return;
+  const {data}=await sb.from('fu_files').select('*').eq('kitchen_id',kitId).order('created_at',{ascending:false}).limit(4);
+  if(data&&data.length){
+    preview.innerHTML=data.map(f=>{
+      const url=sb.storage.from('client-files').getPublicUrl(f.path).data.publicUrl;
+      return '<img src="'+url+'" style="max-width:100%;max-height:200px;border-radius:8px;margin-bottom:8px;border:1px solid var(--bd)">';
+    }).join('');
+  }
+}
+
+async function uploadKitApprDesign(input,kitId,clientId){
+  const file=input.files[0];if(!file)return;
+  const path='clients/'+clientId+'/kit_'+kitId+'_'+Date.now()+'_'+file.name;
+  const {error:upErr}=await sb.storage.from('client-files').upload(path,file);
+  if(upErr){toast('⚠️ فشل رفع الملف','err');return;}
+  await sb.from('fu_files').insert({client_id:clientId,kitchen_id:kitId,filename:file.name,path,type:file.type,size:file.size});
+  toast('✅ تم رفع رسمة التصميم');
+  loadKitApprDesigns(kitId);
+}
+
+async function saveKitApproval(kitId,clientId){
+  const g=id=>document.getElementById(id);
+  const specs={};
+  KIT_SPEC_FIELDS.forEach(f=>{
+    const el=g('ka-sp-'+f.key+'-'+kitId);
+    if(el)specs[f.key]=el.value;
+  });
+  // Save checklist
+  specs._checks=[];
+  for(let i=0;i<12;i++){
+    const el=g('ka-chk-'+i+'-'+kitId);
+    specs._checks.push(el?el.checked:false);
+  }
+  const status=g('ka-status-'+kitId)?g('ka-status-'+kitId).value:'pending';
+  const apprDate=g('ka-date-'+kitId)?g('ka-date-'+kitId).value||null:null;
+  const notes=g('ka-notes-'+kitId)?g('ka-notes-'+kitId).value:'';
+
+  const {error}=await sb.from('kitchens').update({specs,approval_status:status,approval_date:apprDate,kitchen_note:notes}).eq('id',kitId);
+  if(error){toast('⚠️ فشل حفظ الاعتماد','err');console.error(error);return;}
+  toast('✅ تم حفظ اعتماد المطبخ');
+  addAuditLog('approval','📋 حفظ اعتماد مطبخ #'+kitId,clientId);
+}
+
+async function printKitApproval(kitId,clientId){
+  const c=clients.find(x=>x.id===clientId);
+  const {data:kit}=await sb.from('kitchens').select('*').eq('id',kitId).single();
+  if(!kit)return;
+  const sp=kit.specs||{};
+  const checks=['المقاسات مطابقة','الألوان مطابقة','الدرفات مطابقة','المسكات مطابقة','الرخام مطابق','المغاسل مطابقة','الأجهزة محددة','الإضاءة محددة','الإكسسوارات محددة','التصميم معتمد من العميل','التوقيع على نموذج الاعتماد','الموقع جاهز للقياسات'];
+  const chkArr=sp._checks||[];
+
+  // Load design images
+  const {data:files}=await sb.from('fu_files').select('path').eq('kitchen_id',kitId).limit(2);
+  let designHtml='<div style="text-align:center;padding:20px;color:#999;font-size:12px">لا توجد رسمة تصميم</div>';
+  if(files&&files.length){
+    designHtml=files.map(f=>{
+      const url=sb.storage.from('client-files').getPublicUrl(f.path).data.publicUrl;
+      return '<img src="'+url+'" style="max-width:100%;max-height:250px;border:1px solid #ddd;border-radius:8px;margin:4px">';
+    }).join('');
+  }
+
+  const w=window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>اعتماد '+( kit.kitchen_name||'')+'</title><style>'+
+  'body{font-family:Tahoma,Arial,sans-serif;padding:30px;color:#222;font-size:13px}'+
+  '.hdr{text-align:center;border-bottom:3px solid #0a8f5c;padding-bottom:14px;margin-bottom:16px}'+
+  '.hdr h1{margin:0;font-size:20px;color:#0a8f5c}.hdr p{margin:3px 0;font-size:11px;color:#666}'+
+  '.stitle{background:#e8f5e9;padding:6px 12px;font-weight:800;font-size:13px;margin:14px 0 8px;border-right:4px solid #0a8f5c}'+
+  'table{width:100%;border-collapse:collapse;margin-bottom:10px}'+
+  'th,td{border:1px solid #ddd;padding:7px 10px;font-size:12px;text-align:right}'+
+  'th{background:#f0f7f0}.chk{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:#fafafa;border:1px solid #ddd;border-radius:6px;font-size:11px;margin:3px}'+
+  '.sig{display:flex;justify-content:space-between;margin-top:30px}.sig div{width:45%;text-align:center;border-top:1px solid #999;padding-top:6px;font-size:11px}'+
+  '@media print{button{display:none!important}}</style></head><body>'+
+  '<div class="hdr"><h1>مطابخ العيسى — نموذج اعتماد مطبخ</h1><p>'+(kit.kitchen_name||'')+'</p><p>العميل: '+(c?c.name:'')+'</p></div>'+
+  '<div class="stitle">بيانات العقد</div>'+
+  '<table><tr><th>رقم العقد</th><th>تاريخ العقد</th><th>القيمة</th><th>حالة الاعتماد</th></tr>'+
+  '<tr><td>'+(kit.contract_no||'—')+'</td><td>'+(kit.contract_date||'—')+'</td><td>'+(+kit.contract||0).toFixed(3)+' د.ك</td><td>'+(kit.approval_status==='approved'?'✅ معتمد':'⏳ بانتظار')+'</td></tr></table>'+
+  '<div class="stitle">المواصفات الفنية</div>'+
+  '<table><thead><tr><th style="width:30%">العنصر</th><th>التفاصيل</th></tr></thead><tbody>'+
+  KIT_SPEC_FIELDS.map(f=>'<tr><td style="font-weight:700">'+f.label+'</td><td>'+(sp[f.key]||'—')+'</td></tr>').join('')+
+  '</tbody></table>'+
+  '<div class="stitle">رسمة التصميم</div>'+
+  '<div style="text-align:center;min-height:60px">'+designHtml+'</div>'+
+  '<div class="stitle">قائمة التحقق</div>'+
+  '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">'+
+  checks.map((ch,i)=>'<span class="chk">'+(chkArr[i]?'☑':'☐')+' '+ch+'</span>').join('')+
+  '</div>'+
+  (kit.kitchen_note?'<div class="stitle">ملاحظات</div><div style="border:1px solid #ddd;padding:10px;border-radius:6px;font-size:12px;min-height:30px">'+kit.kitchen_note+'</div>':'')+
+  '<div class="sig"><div>الطرف الأول: شركة العيسى للمطابخ<br><br>التوقيع: ............................</div><div>الطرف الثاني: '+(c?c.name:'')+'<br><br>التوقيع: ............................</div></div>'+
+  '<div style="text-align:center;margin-top:16px"><button onclick="window.print()" style="padding:7px 24px;background:#0a8f5c;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:12px">🖨️ طباعة</button></div>'+
+  '</body></html>');
+  w.document.close();
+}
 
 // ══════════════════════════════════════
 // 📎 ملحق العقد — Contract Addendum
