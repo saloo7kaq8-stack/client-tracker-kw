@@ -6135,9 +6135,25 @@ td.spec-val{color:#333}
 
   <!-- Print Button -->
   <div class="no-print" style="text-align:center;margin-top:20px">
-    <button onclick="window.print()" style="padding:10px 40px;background:linear-gradient(135deg,#1a5c2e,#0d7a3e);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(10,143,92,.3)">🖨️ طباعة النموذج</button>
+    <div id="img-status" style="font-size:12px;color:#888;margin-bottom:8px"></div>
+    <button id="print-btn" onclick="window.print()" style="padding:10px 40px;background:linear-gradient(135deg,#1a5c2e,#0d7a3e);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(10,143,92,.3)">🖨️ طباعة النموذج</button>
   </div>
 </div>
+<script>
+// Wait for all images to load before enabling print
+const imgs=document.querySelectorAll('img');
+const total=imgs.length;
+let loaded=0;
+const st=document.getElementById('img-status');
+if(total>1){
+  st.textContent='⏳ جاري تحميل الصور... (0/'+total+')';
+  imgs.forEach(img=>{
+    if(img.complete){loaded++;check();}
+    else{img.onload=()=>{loaded++;check();};img.onerror=()=>{loaded++;check();};}
+  });
+}
+function check(){if(st)st.textContent=loaded>=total?'✅ الصور جاهزة — اضغط طباعة':'⏳ جاري تحميل الصور... ('+loaded+'/'+total+')';}
+</script>
 </body></html>`);
   w.document.close();
 }
