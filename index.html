@@ -5431,6 +5431,15 @@ async function deleteDevGuideItem(id){
   renderDevGuide();
 }
 
+// ═══ فتح اعتمادات العميل من صفحة الاعتمادات العامة ═══
+function goToClientApprovals(clientId){
+  viewClient(clientId);
+  setTimeout(()=>{
+    const tabs=document.querySelectorAll('.doc-tab');
+    tabs.forEach(t=>{if(t.textContent.includes('الاعتمادات'))t.click();});
+  },400);
+}
+
 // ═══ المطابخ (الاعتمادات المتعددة لكل عميل) ═══
 async function dbFetchKitchens(clientId){
   const {data,error}=await sb.from('kitchens').select('*').eq('client_id',clientId).order('kitchen_no');
@@ -9657,7 +9666,7 @@ function renderApprovals(){
       </div>
       ${c._mats&&c._mats.length?'<div style="font-size:10px;color:var(--g);margin-bottom:6px">📦 '+c._mats.length+' مادة مخصصة — '+c._mats.reduce((s,m)=>s+(m.total||0),0).toFixed(3)+' د.ك</div>':''}
       <div style="display:flex;gap:6px">
-        <button class="btn-p btn-sm" onclick="openApprForm(${c.id})">📋 نموذج الاعتماد</button>
+        <button class="btn-p btn-sm" onclick="goToClientApprovals(${c.id})">📋 الاعتمادات</button>
         <button class="btn-ghost btn-sm" onclick="viewClient(${c.id})">👁 الملف</button>
         ${a.status!=='approved'?'<button class="btn-ghost btn-sm" style="color:var(--g)" onclick="qApprove('+c.id+')">✅ اعتماد</button>':''}
       </div></div>`;}).join('')}
