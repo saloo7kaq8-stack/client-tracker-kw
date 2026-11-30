@@ -5990,6 +5990,7 @@ async function printKitApproval(kitId,clientId){
   const sp=kit.specs||{};
   const checks=['المقاسات مطابقة','الألوان مطابقة','الدرفات مطابقة','المسكات مطابقة','الرخام مطابق','المغاسل مطابقة','الأجهزة محددة','الإضاءة محددة','الإكسسوارات محددة','التصميم معتمد من العميل','التوقيع على نموذج الاعتماد','الموقع جاهز للقياسات'];
   const chkArr=sp._checks||[];
+  const paid=(+kit.pay1||0)+(+kit.pay2||0)+(+kit.pay3||0);
   // Get logo from page
   const logoEl=document.querySelector('.logo-ic img');
   const logoSrc=logoEl?logoEl.src:'';
@@ -6081,8 +6082,8 @@ td.spec-val{color:#333}
   <div class="contract-grid">
     <div class="contract-box"><div class="lbl">رقم العقد</div><div class="val">${kit.contract_no||'—'}</div></div>
     <div class="contract-box"><div class="lbl">تاريخ العقد</div><div class="val">${kit.contract_date||'—'}</div></div>
-    <div class="contract-box"><div class="lbl">قيمة العقد</div><div class="val">${(+kit.contract||0).toFixed(3)} د.ك</div></div>
     <div class="contract-box status"><div class="lbl">حالة الاعتماد</div><div class="val">${statusTxt}</div></div>
+    <div class="contract-box"><div class="lbl">تسكير الحساب</div><div class="val" style="color:${paid>=(+kit.contract||0)?'#0a8f5c':'#c0392b'}">${paid>=(+kit.contract||0)?'✅ تم التسكير':'❌ لم يُسكّر'}</div></div>
   </div>
 
   <!-- Specs Table -->
