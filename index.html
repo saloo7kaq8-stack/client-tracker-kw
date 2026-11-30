@@ -5954,8 +5954,10 @@ async function uploadKitApprDesign(input,kitId,clientId){
   const file=input.files[0];if(!file)return;
   const path='clients/'+clientId+'/kit_'+kitId+'_'+Date.now()+'_'+file.name;
   const {error:upErr}=await sb.storage.from('client-files').upload(path,file);
-  if(upErr){toast('⚠️ فشل رفع الملف','err');return;}
-  await sb.from('fu_files').insert({client_id:clientId,kitchen_id:kitId,file_name:file.name,file_path:path,file_type:file.type,file_size:file.size,uploaded_by:currentUser?currentUser.name:'—'});
+  if(upErr){toast('⚠️ فشل رفع الملف','err');console.error('Upload error:',upErr);return;}
+  const {data:urlData}=sb.storage.from('client-files').getPublicUrl(path);
+  const {error:dbErr}=await sb.from('fu_files').insert({client_id:clientId,kitchen_id:kitId,file_name:file.name,file_path:path,file_type:file.type,file_size:file.size,file_url:urlData?.publicUrl||'',uploaded_by:currentUser?currentUser.name:'—'});
+  if(dbErr){toast('⚠️ رُفع الملف لكن فشل الحفظ بالقاعدة','err');console.error('DB error:',dbErr);return;}
   toast('✅ تم رفع رسمة التصميم');
   loadKitApprDesigns(kitId);
 }
