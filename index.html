@@ -5873,46 +5873,148 @@ async function printKitApproval(kitId,clientId){
   const sp=kit.specs||{};
   const checks=['المقاسات مطابقة','الألوان مطابقة','الدرفات مطابقة','المسكات مطابقة','الرخام مطابق','المغاسل مطابقة','الأجهزة محددة','الإضاءة محددة','الإكسسوارات محددة','التصميم معتمد من العميل','التوقيع على نموذج الاعتماد','الموقع جاهز للقياسات'];
   const chkArr=sp._checks||[];
-
+  // Get logo from page
+  const logoEl=document.querySelector('.logo-ic img');
+  const logoSrc=logoEl?logoEl.src:'';
   // Load design images
-  const {data:files}=await sb.from('fu_files').select('path').eq('kitchen_id',kitId).limit(2);
-  let designHtml='<div style="text-align:center;padding:20px;color:#999;font-size:12px">لا توجد رسمة تصميم</div>';
+  const {data:files}=await sb.from('fu_files').select('path').eq('kitchen_id',kitId).limit(4);
+  let designHtml='<div style="text-align:center;padding:30px;color:#aaa;font-size:13px;border:2px dashed #ddd;border-radius:12px">لا توجد رسمة تصميم مرفقة</div>';
   if(files&&files.length){
-    designHtml=files.map(f=>{
+    designHtml='<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">'+files.map(f=>{
       const url=sb.storage.from('client-files').getPublicUrl(f.path).data.publicUrl;
-      return '<img src="'+url+'" style="max-width:100%;max-height:250px;border:1px solid #ddd;border-radius:8px;margin:4px">';
-    }).join('');
+      return '<img src="'+url+'" style="max-width:48%;max-height:280px;border:2px solid #c9a84c;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.08)">';
+    }).join('')+'</div>';
   }
-
+  const statusTxt=kit.approval_status==='approved'?'معتمد':kit.approval_status==='rejected'?'مرفوض':'بانتظار الاعتماد';
+  const statusClr=kit.approval_status==='approved'?'#0a8f5c':kit.approval_status==='rejected'?'#c0392b':'#e67e22';
+  const todayStr=new Date().toLocaleDateString('ar-KW',{year:'numeric',month:'long',day:'numeric'});
   const w=window.open('','_blank');
-  w.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>اعتماد '+( kit.kitchen_name||'')+'</title><style>'+
-  'body{font-family:Tahoma,Arial,sans-serif;padding:30px;color:#222;font-size:13px}'+
-  '.hdr{text-align:center;border-bottom:3px solid #0a8f5c;padding-bottom:14px;margin-bottom:16px}'+
-  '.hdr h1{margin:0;font-size:20px;color:#0a8f5c}.hdr p{margin:3px 0;font-size:11px;color:#666}'+
-  '.stitle{background:#e8f5e9;padding:6px 12px;font-weight:800;font-size:13px;margin:14px 0 8px;border-right:4px solid #0a8f5c}'+
-  'table{width:100%;border-collapse:collapse;margin-bottom:10px}'+
-  'th,td{border:1px solid #ddd;padding:7px 10px;font-size:12px;text-align:right}'+
-  'th{background:#f0f7f0}.chk{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:#fafafa;border:1px solid #ddd;border-radius:6px;font-size:11px;margin:3px}'+
-  '.sig{display:flex;justify-content:space-between;margin-top:30px}.sig div{width:45%;text-align:center;border-top:1px solid #999;padding-top:6px;font-size:11px}'+
-  '@media print{button{display:none!important}}</style></head><body>'+
-  '<div class="hdr"><h1>مطابخ العيسى — نموذج اعتماد مطبخ</h1><p>'+(kit.kitchen_name||'')+'</p><p>العميل: '+(c?c.name:'')+'</p></div>'+
-  '<div class="stitle">بيانات العقد</div>'+
-  '<table><tr><th>رقم العقد</th><th>تاريخ العقد</th><th>القيمة</th><th>حالة الاعتماد</th></tr>'+
-  '<tr><td>'+(kit.contract_no||'—')+'</td><td>'+(kit.contract_date||'—')+'</td><td>'+(+kit.contract||0).toFixed(3)+' د.ك</td><td>'+(kit.approval_status==='approved'?'✅ معتمد':'⏳ بانتظار')+'</td></tr></table>'+
-  '<div class="stitle">المواصفات الفنية</div>'+
-  '<table><thead><tr><th style="width:30%">العنصر</th><th>التفاصيل</th></tr></thead><tbody>'+
-  KIT_SPEC_FIELDS.map(f=>'<tr><td style="font-weight:700">'+f.label+'</td><td>'+(sp[f.key]||'—')+'</td></tr>').join('')+
-  '</tbody></table>'+
-  '<div class="stitle">رسمة التصميم</div>'+
-  '<div style="text-align:center;min-height:60px">'+designHtml+'</div>'+
-  '<div class="stitle">قائمة التحقق</div>'+
-  '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">'+
-  checks.map((ch,i)=>'<span class="chk">'+(chkArr[i]?'☑':'☐')+' '+ch+'</span>').join('')+
-  '</div>'+
-  (kit.kitchen_note?'<div class="stitle">ملاحظات</div><div style="border:1px solid #ddd;padding:10px;border-radius:6px;font-size:12px;min-height:30px">'+kit.kitchen_note+'</div>':'')+
-  '<div class="sig"><div>الطرف الأول: شركة العيسى للمطابخ<br><br>التوقيع: ............................</div><div>الطرف الثاني: '+(c?c.name:'')+'<br><br>التوقيع: ............................</div></div>'+
-  '<div style="text-align:center;margin-top:16px"><button onclick="window.print()" style="padding:7px 24px;background:#0a8f5c;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:12px">🖨️ طباعة</button></div>'+
-  '</body></html>');
+  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>اعتماد ${kit.kitchen_name||''}</title>
+<style>
+@page{size:A4;margin:15mm 12mm}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#1a1a1a;font-size:12px;line-height:1.6;background:#fff}
+.page{max-width:210mm;margin:0 auto;padding:20px}
+/* Header */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border:2px solid #c9a84c;border-radius:12px;margin-bottom:16px;background:linear-gradient(135deg,#fefcf4,#fff9eb)}
+.hdr-logo{width:90px;height:90px;border-radius:10px;border:2px solid #c9a84c;overflow:hidden;flex-shrink:0}
+.hdr-logo img{width:100%;height:100%;object-fit:contain}
+.hdr-center{text-align:center;flex:1;padding:0 16px}
+.hdr-center h1{font-size:22px;font-weight:900;color:#1a5c2e;margin-bottom:2px;letter-spacing:1px}
+.hdr-center h2{font-size:13px;color:#c9a84c;font-weight:700;letter-spacing:3px;margin-bottom:4px}
+.hdr-center .sub{font-size:11px;color:#666;margin-top:2px}
+.hdr-info{text-align:left;font-size:10px;color:#666;min-width:100px}
+.hdr-info div{margin-bottom:2px}
+/* Section title */
+.stitle{background:linear-gradient(135deg,#1a5c2e,#0d7a3e);color:#fff;padding:8px 16px;font-weight:800;font-size:13px;margin:14px 0 10px;border-radius:6px;display:flex;align-items:center;gap:8px}
+.stitle .ico{font-size:16px}
+/* Tables */
+table{width:100%;border-collapse:collapse;margin-bottom:12px;border-radius:8px;overflow:hidden;border:1px solid #ddd}
+th{background:linear-gradient(135deg,#f0f7f0,#e8f5e9);font-weight:800;color:#1a5c2e;padding:8px 12px;font-size:11px;text-align:right;border:1px solid #ddd}
+td{padding:7px 12px;font-size:11.5px;text-align:right;border:1px solid #eee;background:#fff}
+tr:nth-child(even) td{background:#fafffe}
+td.spec-label{font-weight:700;color:#1a5c2e;background:#f8fdf8;width:32%}
+td.spec-val{color:#333}
+/* Contract info */
+.contract-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.contract-box{background:#f8fdf8;border:1px solid #d4e8d4;border-radius:8px;padding:10px 12px;text-align:center}
+.contract-box .lbl{font-size:9px;color:#888;font-weight:700;margin-bottom:3px;text-transform:uppercase}
+.contract-box .val{font-size:14px;font-weight:800;color:#1a5c2e}
+.contract-box.status .val{color:${statusClr};font-size:13px}
+/* Checklist */
+.chk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.chk-item{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fafafa;border:1px solid #e8e8e8;border-radius:6px;font-size:11px}
+.chk-item.done{background:#e8f8ef;border-color:#a3d9b1}
+.chk-icon{font-size:14px}
+/* Signatures */
+.sig-row{display:flex;justify-content:space-between;margin-top:28px;padding-top:14px}
+.sig-box{width:30%;text-align:center}
+.sig-box .sig-title{font-size:11px;font-weight:800;color:#1a5c2e;margin-bottom:6px}
+.sig-box .sig-name{font-size:10px;color:#666;margin-bottom:30px}
+.sig-box .sig-line{border-top:2px solid #1a5c2e;padding-top:6px;font-size:9px;color:#888}
+/* Notes */
+.notes-box{border:1px solid #d4e8d4;border-radius:8px;padding:12px;background:#f8fdf8;font-size:11.5px;min-height:40px;color:#333}
+/* Footer */
+.footer{margin-top:20px;padding-top:10px;border-top:2px solid #c9a84c;display:flex;justify-content:space-between;font-size:9px;color:#999}
+/* Print */
+@media print{.no-print{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="page">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-logo">${logoSrc?'<img src="'+logoSrc+'">':''}</div>
+    <div class="hdr-center">
+      <h2>AL-EISSA KITCHENS</h2>
+      <h1>نموذج اعتماد المطبخ</h1>
+      <div class="sub">${kit.kitchen_name||'المطبخ'} — ${c?c.name:''}</div>
+    </div>
+    <div class="hdr-info">
+      <div>📄 رقم المشروع: <b>${kit.project_no||kit.contract_no||'—'}</b></div>
+      <div>📅 التاريخ: <b>${todayStr}</b></div>
+      <div>📱 ${c?c.phone:''}</div>
+    </div>
+  </div>
+
+  <!-- Contract Info -->
+  <div class="stitle"><span class="ico">📑</span> بيانات العقد</div>
+  <div class="contract-grid">
+    <div class="contract-box"><div class="lbl">رقم العقد</div><div class="val">${kit.contract_no||'—'}</div></div>
+    <div class="contract-box"><div class="lbl">تاريخ العقد</div><div class="val">${kit.contract_date||'—'}</div></div>
+    <div class="contract-box"><div class="lbl">قيمة العقد</div><div class="val">${(+kit.contract||0).toFixed(3)} د.ك</div></div>
+    <div class="contract-box status"><div class="lbl">حالة الاعتماد</div><div class="val">${statusTxt}</div></div>
+  </div>
+
+  <!-- Specs Table -->
+  <div class="stitle"><span class="ico">📋</span> المواصفات الفنية التفصيلية (${KIT_SPEC_FIELDS.length} عنصر)</div>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:30%">العنصر</th><th>التفاصيل</th></tr></thead>
+    <tbody>${KIT_SPEC_FIELDS.map((f,i)=>'<tr><td style="text-align:center;color:#999;font-size:10px">'+(i+1)+'</td><td class="spec-label">'+f.label+'</td><td class="spec-val">'+(sp[f.key]||'<span style="color:#ccc">—</span>')+'</td></tr>').join('')}</tbody>
+  </table>
+
+  <!-- Design -->
+  <div class="stitle"><span class="ico">🎨</span> رسمة التصميم</div>
+  <div style="margin-bottom:14px">${designHtml}</div>
+
+  <!-- Checklist -->
+  <div class="stitle"><span class="ico">✅</span> قائمة التحقق والمراجعة</div>
+  <div class="chk-grid">
+    ${checks.map((ch,i)=>'<div class="chk-item '+(chkArr[i]?'done':'')+'"><span class="chk-icon">'+(chkArr[i]?'☑️':'⬜')+'</span> '+ch+'</div>').join('')}
+  </div>
+
+  <!-- Notes -->
+  ${kit.kitchen_note?'<div class="stitle"><span class="ico">📝</span> ملاحظات</div><div class="notes-box">'+kit.kitchen_note+'</div>':''}
+
+  <!-- Signatures -->
+  <div class="sig-row">
+    <div class="sig-box">
+      <div class="sig-title">الطرف الأول</div>
+      <div class="sig-name">شركة العيسى للمطابخ</div>
+      <div class="sig-line">التوقيع والختم</div>
+    </div>
+    <div class="sig-box">
+      <div class="sig-title">المسؤول الفني</div>
+      <div class="sig-name">قسم التصميم والإنتاج</div>
+      <div class="sig-line">التوقيع</div>
+    </div>
+    <div class="sig-box">
+      <div class="sig-title">الطرف الثاني (العميل)</div>
+      <div class="sig-name">${c?c.name:''}</div>
+      <div class="sig-line">التوقيع</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <span>SLKR Follow Up System — ${todayStr}</span>
+    <span>مطابخ العيسى — الكويت | هذا المستند سري وخاص بالعميل</span>
+  </div>
+
+  <!-- Print Button -->
+  <div class="no-print" style="text-align:center;margin-top:20px">
+    <button onclick="window.print()" style="padding:10px 40px;background:linear-gradient(135deg,#1a5c2e,#0d7a3e);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(10,143,92,.3)">🖨️ طباعة النموذج</button>
+  </div>
+</div>
+</body></html>`);
   w.document.close();
 }
 
