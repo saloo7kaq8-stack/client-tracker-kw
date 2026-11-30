@@ -11148,10 +11148,12 @@ function expCSV(){
 // SYSTEM UPDATE — تحديث النظام
 // ══════════════════════════════════════
 async function systemUpdate(){
-  if(!confirm('تحديث النظام؟\n✓ إعادة تحميل البيانات\n✓ مزامنة كل شيء'))return;
-  toast('🔄 جاري التحديث...');
-  try{[clients,team]=await Promise.all([dbFetchClients(),dbFetchTeam()]);updateAlertBadge();go(curPg);toast('✅ تم التحديث — '+new Date().toLocaleTimeString('ar-KW'));}
-  catch(e){toast('❌ فشل: '+e.message,'err');}
+  const choice=confirm('تحديث النظام؟\n\n✓ موافق = تحديث كامل (تنزيل آخر نسخة)\n✗ إلغاء = بدون تحديث');
+  if(!choice)return;
+  toast('🔄 جاري التحديث الكامل...');
+  // Clear all caches then hard reload
+  if('caches' in window){try{const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)));}catch(e){}}
+  location.reload(true);
 }
 
 // ══════════════════════════════════════
