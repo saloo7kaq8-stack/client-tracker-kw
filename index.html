@@ -9686,9 +9686,19 @@ function apprSearchDebounce(val){
   },300);
 }
 
-function openApprForm(id){
+async function openApprForm(id){
   const c=clients.find(x=>x.id===id);if(!c)return;
+  // Load files from Supabase
+  const {data:apprFiles}=await sb.from('fu_files').select('*').eq('client_id',id).not('category','is',null);
+  const filesByCat={};
+  (apprFiles||[]).forEach(f=>{
+    if(!filesByCat[f.category])filesByCat[f.category]=[];
+    filesByCat[f.category].push({id:f.id,name:f.file_name,size:f.file_size?((f.file_size/1024).toFixed(1)+'KB'):'',type:f.file_type,data:f.file_url||f.file_data,uploadedBy:f.uploaded_by||'—',date:f.created_at?new Date(f.created_at).toLocaleString('ar-KW'):'',isImage:f.file_type&&f.file_type.startsWith('image'),thumbnail:f.file_url||f.file_data});
+  });
   const a=c._appr||{status:'pending',notes:'',specs:{},meas:{},site:{},sigs:{}};
+  a.initDesigns=filesByCat.initDesigns||[];
+  a.finalDesigns=filesByCat.finalDesigns||[];
+  a.extraFiles=filesByCat.extraFiles||[];
   const sp=a.specs||{};
   const ms=a.meas||{};
   const si=a.site||{};
@@ -9989,51 +9999,28 @@ function openApprForm(id){
   ];
 
 // ═══ Design File Upload for Approvals ═══
-function uploadApprFile(clientId,category,input){
+async function uploadApprFile(clientId,category,input){
   if(!input.files||!input.files.length)return;
-  var ci=clients.findIndex(function(x){return x.id===clientId;});
-  if(ci<0)return;
-  if(!clients[ci]._appr)clients[ci]._appr={};
-  if(!clients[ci]._appr[category])clients[ci]._appr[category]=[];
-  
-  var maxFiles=15;
-  var maxSize=10*1024*1024; // 10MB
-  
-  Array.from(input.files).forEach(function(file){
-    if(file.size>maxSize){toast('⚠️ '+file.name+' أكبر من 10MB','err');return;}
-    if(clients[ci]._appr[category].length>=maxFiles){toast('⚠️ الحد الأقصى '+maxFiles+' ملفات لكل قسم','err');return;}
-    
-    var reader=new FileReader();
-    reader.onload=function(e){
-      var isImg=file.type.startsWith('image');
-      clients[ci]._appr[category].push({
-        id:'DF-'+Date.now()+'-'+Math.random().toString(36).substr(2,4),
-        name:file.name,
-        size:(file.size/1024).toFixed(1)+'KB',
-        type:file.type,
-        data:e.target.result,
-        uploadedBy:currentUser?currentUser.name:'—',
-        date:new Date().toLocaleString('ar-KW'),
-        isImage:isImg,
-        thumbnail:isImg?e.target.result:null
-      });
-      saveData();
-      toast('✅ تم رفع: '+file.name);
-      addAuditLog('upload','📐 رفع تصميم: '+file.name+' — '+clients[ci].name);
-      // Refresh the form
-      openApprForm(clientId);
-    };
-    reader.readAsDataURL(file);
-  });
+  const maxSize=10*1024*1024;
+  for(const file of Array.from(input.files)){
+    if(file.size>maxSize){toast('⚠️ '+file.name+' أكبر من 10MB','err');continue;}
+    const fpath='clients/'+clientId+'/appr_'+category+'_'+Date.now()+'_'+file.name;
+    const {error:upErr}=await sb.storage.from('client-files').upload(fpath,file);
+    if(upErr){toast('⚠️ فشل رفع: '+file.name,'err');continue;}
+    const {data:urlData}=sb.storage.from('client-files').getPublicUrl(fpath);
+    await sb.from('fu_files').insert({client_id:clientId,file_name:file.name,file_path:fpath,file_type:file.type,file_size:file.size,file_url:urlData?.publicUrl||'',category:category,uploaded_by:currentUser?currentUser.name:'—'});
+    toast('✅ تم رفع: '+file.name);
+    addAuditLog('upload','📐 رفع تصميم: '+file.name);
+  }
   input.value='';
+  openApprForm(clientId);
 }
 
-function removeApprFile(clientId,category,index){
+async function removeApprFile(clientId,category,fileId){
   if(!confirm('حذف هذا الملف؟'))return;
-  var ci=clients.findIndex(function(x){return x.id===clientId;});
-  if(ci<0||!clients[ci]._appr||!clients[ci]._appr[category])return;
-  var removed=clients[ci]._appr[category].splice(index,1);
-  saveData();
+  const {data:f}=await sb.from('fu_files').select('file_path').eq('id',fileId).single();
+  if(f&&f.file_path)await sb.storage.from('client-files').remove([f.file_path]);
+  await sb.from('fu_files').delete().eq('id',fileId);
   toast('تم حذف الملف');
   openApprForm(clientId);
 }
@@ -10058,15 +10045,15 @@ function renderApprFileCard(files,category,clientId,accentColor,emptyMsg){
       html+='<div style="position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--bd);background:var(--sf);transition:transform .2s;cursor:pointer" onclick="previewApprFile(\''+f.data.replace(/'/g,"\\'")+'\',\''+f.name.replace(/'/g,"\\'")+'\',\''+f.type+'\')" onmouseover="this.style.transform=\'scale(1.03)\'" onmouseout="this.style.transform=\'scale(1)\'">'
         +'<div style="width:100%;height:100px;background:url('+f.thumbnail+') center/cover;border-bottom:1px solid var(--bd)"></div>'
         +'<div style="padding:6px 8px"><div style="font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+f.name+'</div><div style="font-size:9px;color:var(--mt);display:flex;justify-content:space-between;margin-top:2px"><span>'+f.size+'</span><span>'+f.uploadedBy+'</span></div></div>'
-        +'<button onclick="event.stopPropagation();removeApprFile('+clientId+',\''+category+'\','+i+')" style="position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:rgba(192,57,43,.85);color:#fff;border:none;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;opacity:.7;transition:opacity .2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✕</button>'
+        +'<button onclick="event.stopPropagation();removeApprFile('+clientId+',\''+category+'\','+f.id+')" style="position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:rgba(192,57,43,.85);color:#fff;border:none;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;opacity:.7;transition:opacity .2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✕</button>'
         +'</div>';
     } else {
       var icon=f.name.endsWith('.pdf')?'📕':f.name.endsWith('.dwg')||f.name.endsWith('.dxf')?'📐':f.name.endsWith('.kd')||f.name.endsWith('.kda')?'🍳':f.name.endsWith('.doc')||f.name.endsWith('.docx')?'📘':'📄';
-      html+='<div style="position:relative;border-radius:10px;border:1px solid var(--bd);background:var(--sf);padding:12px;text-align:center;transition:transform .2s;cursor:pointer" onclick="previewApprFile(\''+f.data.replace(/'/g,"\\'")+'\',\''+f.name.replace(/'/g,"\\'")+'\',\''+f.type+'\')" onmouseover="this.style.transform=\'scale(1.03)\'" onmouseout="this.style.transform=\'scale(1)\'">'
+      html+='<div style="position:relative;border-radius:10px;border:1px solid var(--bd);background:var(--sf);padding:12px;text-align:center;transition:transform .2s;cursor:pointer" onclick="previewApprFile(\''+(f.data||'').replace(/'/g,"\\'")+'\',\''+f.name.replace(/'/g,"\\'")+'\',\''+(f.type||'')+'\')" onmouseover="this.style.transform=\'scale(1.03)\'" onmouseout="this.style.transform=\'scale(1)\'">'
         +'<div style="font-size:28px;margin-bottom:6px">'+icon+'</div>'
         +'<div style="font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+f.name+'</div>'
         +'<div style="font-size:9px;color:var(--mt);margin-top:2px">'+f.size+'</div>'
-        +'<button onclick="event.stopPropagation();removeApprFile('+clientId+',\''+category+'\','+i+')" style="position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:rgba(192,57,43,.85);color:#fff;border:none;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;opacity:.7;transition:opacity .2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✕</button>'
+        +'<button onclick="event.stopPropagation();removeApprFile('+clientId+',\''+category+'\','+f.id+')" style="position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:rgba(192,57,43,.85);color:#fff;border:none;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;opacity:.7;transition:opacity .2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.7">✕</button>'
         +'</div>';
     }
   });
@@ -10074,9 +10061,9 @@ function renderApprFileCard(files,category,clientId,accentColor,emptyMsg){
   return html;
 }
 
-function saveAppr(id){
+async function saveAppr(id){
   const i=clients.findIndex(x=>x.id===id);if(i<0)return;
-  const g=id=>document.getElementById(id)?.value||'';
+  const g=elId=>document.getElementById(elId)?.value||'';
   const specs={};
   ['kitchens','alum','kitchenColors','lowerCab','tallCab','island','upper40','upper60','openCab','doors','handles','upperHeight','marble','glass','sinks','chimney','baseboard','crownUp','crownDown','appliances','lighting','accessories1','accessories2'].forEach(k=>{specs[k]=g('ap-sp-'+k);});
   specs.mfgTime=g('ap-mfgtime');
@@ -10084,23 +10071,19 @@ function saveAppr(id){
   const meas={initDate:g('ap-ms-initdate'),initBy:g('ap-ms-initby'),initSt:g('ap-ms-initst'),finalDate:g('ap-ms-finaldate'),finalBy:g('ap-ms-finalby'),finalSt:g('ap-ms-finalst')};
   const site={plaster:g('ap-si-plaster'),floors:g('ap-si-floors'),elec:g('ap-si-elec'),plumb:g('ap-si-plumb')};
   const sigs={sales:g('ap-sg-sales'),tech:g('ap-sg-tech'),factory:g('ap-sg-factory'),admin:g('ap-sg-admin'),client:g('ap-sg-client')};
-  // Preserve uploaded files from previous saves
-  var prevAppr=clients[i]._appr||{};
-  clients[i]._appr={specs,meas,site,sigs,notes:g('ap-notes'),status:g('ap-st'),date:g('ap-date')||today(),
-    initDesigns:prevAppr.initDesigns||[],
-    finalDesigns:prevAppr.finalDesigns||[],
-    extraFiles:prevAppr.extraFiles||[]
-  };
-  // Keep legacy fields for backward compat
-  clients[i]._appr.designs=specs.kitchens?[specs.kitchens]:[];
-  clients[i]._appr.colors=specs.kitchenColors?[specs.kitchenColors]:[];
-  clients[i]._appr.measurements=[];
-  renderApprovals(); // Go back to approvals list
+  const apprData={client_id:id,specs,measurements:meas,site,signatures:sigs,notes:g('ap-notes'),status:g('ap-st'),date:g('ap-date')||today(),created_by:currentUser?.name||'—'};
+  // Upsert to fu_approvals
+  const {data:existing}=await sb.from('fu_approvals').select('id').eq('client_id',id).maybeSingle();
+  if(existing){
+    await sb.from('fu_approvals').update(apprData).eq('id',existing.id);
+  } else {
+    await sb.from('fu_approvals').insert(apprData);
+  }
+  // Also keep in memory for rendering
+  clients[i]._appr={specs,meas,site,sigs,notes:g('ap-notes'),status:g('ap-st'),date:g('ap-date')||today()};
+  renderApprovals();
   toast('✅ تم حفظ نموذج الاعتماد');
   addAuditLog('edit','📋 حفظ نموذج اعتماد: '+clients[i].name+' بواسطة '+(currentUser?.name||'—'));
-  if(currentUser&&currentUser.role!=='super_admin'&&currentUser.role!=='manager'){
-    notifyAdmins('حفظ نموذج اعتماد: '+clients[i].name,currentUser.name,currentUser.title);
-  }
   if(curPg==='approvals')renderApprovals();
 }
 
