@@ -972,7 +972,7 @@ document.addEventListener('DOMContentLoaded',function(){var inp=document.getElem
     </div>
 
     <div class="cs-btn cs-reveal" style="animation-delay:1.5s;position:relative;z-index:100">
-      <button onclick="csGoToIP()" style="position:relative;z-index:101">متابعة</button>
+      <button id="cs-btn-continue" style="position:relative;z-index:101">متابعة</button>
     </div>
 
     <div class="cs-ver cs-reveal" style="animation-delay:1.8s">v2.0 · enterprise · kuwait · 2026</div>
@@ -1009,7 +1009,7 @@ document.addEventListener('DOMContentLoaded',function(){var inp=document.getElem
     </div>
 
     <div class="cs-btn cs-reveal" style="animation-delay:1.1s;position:relative;z-index:100">
-      <button onclick="csGoToLogin()" style="position:relative;z-index:101">أوافق وأدخل</button>
+      <button id="cs-btn-agree" style="position:relative;z-index:101">أوافق وأدخل</button>
     </div>
   </div>
 
@@ -1093,6 +1093,16 @@ document.addEventListener('DOMContentLoaded',function(){var inp=document.getElem
   }
   draw();
 })();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var btnC=document.getElementById('cs-btn-continue');
+  var btnA=document.getElementById('cs-btn-agree');
+  if(btnC)btnC.addEventListener('click',function(e){e.stopPropagation();csGoToIP();});
+  if(btnC)btnC.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();csGoToIP();});
+  if(btnA)btnA.addEventListener('click',function(e){e.stopPropagation();csGoToLogin();});
+  if(btnA)btnA.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();csGoToLogin();});
+});
 </script>
 
 <!-- ═══ HIDDEN DIGITAL WATERMARK ═══ -->
@@ -2467,22 +2477,20 @@ function applyRoleVisibility(){
 function csGoToIP(){
   var s1=document.getElementById('cs-screen-welcome');
   var s2=document.getElementById('cs-screen-ip');
-  s1.style.opacity='0';s1.style.transform='scale(.95)';s1.style.transition='all .5s';
-  setTimeout(function(){s1.style.display='none';s2.style.display='block';s2.style.opacity='0';s2.style.transform='translateY(20px)';
-    s2.querySelectorAll('.cs-reveal').forEach(function(el){el.style.opacity='1';el.style.transform='translateY(0)';});
-    setTimeout(function(){s2.style.transition='all .6s cubic-bezier(.23,1,.32,1)';s2.style.opacity='1';s2.style.transform='translateY(0)';},50);
-  },500);
+  if(!s1||!s2)return;
+  s1.style.display='none';
+  s2.style.display='block';s2.style.opacity='1';s2.style.transform='none';
+  s2.querySelectorAll('.cs-reveal').forEach(function(el){el.style.opacity='1';el.style.transform='none';el.style.animation='none';});
 }
 
 function csGoToLogin(){
   var s2=document.getElementById('cs-screen-ip');
   var s3=document.getElementById('cs-screen-login');
-  s2.style.opacity='0';s2.style.transform='scale(.95)';s2.style.transition='all .5s';
-  setTimeout(function(){s2.style.display='none';s3.style.display='block';s3.style.opacity='0';s3.style.transform='translateY(20px)';
-    s3.querySelectorAll('.cs-reveal').forEach(function(el){el.style.opacity='1';el.style.transform='translateY(0)';});
-    csInitLoginButtons();
-    setTimeout(function(){s3.style.transition='all .6s cubic-bezier(.23,1,.32,1)';s3.style.opacity='1';s3.style.transform='translateY(0)';},50);
-  },500);
+  if(!s2||!s3)return;
+  s2.style.display='none';
+  s3.style.display='block';s3.style.opacity='1';s3.style.transform='none';
+  s3.querySelectorAll('.cs-reveal').forEach(function(el){el.style.opacity='1';el.style.transform='none';el.style.animation='none';});
+  csInitLoginButtons();
 }
 
 function csInitLoginButtons(){
