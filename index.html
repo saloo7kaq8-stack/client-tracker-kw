@@ -9746,7 +9746,7 @@ async function printContract(id){
   const dNum=now.getDate();const mNum=now.getMonth()+1;const yNum=now.getFullYear();
   const todayFmt=dNum+' / '+mNum+' / '+yNum+' م';
   const todayShort=dNum+' / '+mNum+' / '+yNum;
-  const contractNo='SLKR-'+String(c.id).padStart(4,'0');
+  const contractNo=String(c.id).padStart(4,'0');
   // بناء صفوف جدول البنود من المطابخ
   let kitRows='';
   kits.forEach(function(k,i){
@@ -9764,14 +9764,14 @@ async function printContract(id){
   // توقيعات مصغرة
   const miniSigs='<div class="mini-sigs"><div class="mini-sig"><div class="mini-sig-label">الطرف الأول<\/div><div class="mini-sig-line"><\/div><\/div><div class="mini-sig"><div class="mini-sig-label">الطرف الثاني<\/div><div class="mini-sig-line"><\/div><\/div><\/div>';
   w.document.open();
-  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>عقد تصنيع وتركيب — '+c.name+'<\/title>'
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>عقد رقم '+contractNo+'<\/title>'
 +'<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">'
 +'<style>'
 +'*{margin:0;padding:0;box-sizing:border-box}'
 +'body{font-family:"Tajawal",sans-serif;padding:0;color:#222;font-size:12.5px;line-height:1.8;direction:rtl;background:#e8e8e8}'
-+'.page{width:780px;min-height:1100px;margin:20px auto;background:#fff;padding:42px 50px;padding-top:145px;padding-bottom:90px;position:relative;box-shadow:0 1px 12px rgba(0,0,0,.07)}'
++'.page{width:780px;min-height:1100px;margin:20px auto;background:#fff;padding:42px 50px;padding-top:170px;padding-bottom:90px;position:relative;box-shadow:0 1px 12px rgba(0,0,0,.07)}'
 +'.page+.page{margin-top:30px}'
-+'.letterhead{height:88px;text-align:center;color:#ccc;font-size:9.5px;position:absolute;top:20px;left:50px;right:50px;border-bottom:1px dashed #d5d5d5;display:flex;align-items:center;justify-content:center;letter-spacing:1px}'
++'.letterhead{height:110px;text-align:center;color:#ccc;font-size:9.5px;position:absolute;top:20px;left:50px;right:50px;border-bottom:1px dashed #d5d5d5;display:flex;align-items:center;justify-content:center;letter-spacing:1px}'
 +'.page-num{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:8.5px;color:#bbb}'
 +'.mini-sigs{position:absolute;bottom:30px;left:50px;right:50px;display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid #eee}'
 +'.mini-sig{text-align:center;width:160px}'
@@ -9837,7 +9837,7 @@ async function printContract(id){
 +'.attach b{color:#444;font-weight:700}'
 +'.footer{margin-top:18px;padding-top:8px;border-top:1px solid #eee;display:flex;justify-content:space-between;font-size:8.5px;color:#ccc}'
 +'@media(max-width:600px){.page{padding:18px 16px;padding-top:130px;padding-bottom:70px;margin:8px;width:auto;min-height:auto}.mini-sigs{position:static;margin-top:20px}}'
-+'@media print{@page{size:A4;margin:10mm}body{background:#fff;padding:0;margin:0}.page{box-shadow:none;margin:0;padding:30px 40px;padding-top:100px;padding-bottom:70px;min-height:auto;width:auto;page-break-after:always;page-break-inside:avoid}.page:last-child{page-break-after:auto}.letterhead{height:60px;color:transparent;border-bottom:none}.mini-sigs{position:static;margin-top:16px;border-top:1px solid #eee;padding-top:6px}.page-num{position:static;text-align:center;margin-top:8px}button,.no-print{display:none!important}}'
++'@media print{@page{size:A4;margin:10mm}body{background:#fff;padding:0;margin:0}.page{box-shadow:none;margin:0;padding:30px 40px;padding-top:120px;padding-bottom:70px;min-height:auto;width:auto;page-break-after:always;page-break-inside:avoid}.page:last-child{page-break-after:auto}.letterhead{height:60px;color:transparent;border-bottom:none}.mini-sigs{position:static;margin-top:16px;border-top:1px solid #eee;padding-top:6px}.page-num{position:static;text-align:center;margin-top:8px}button,.no-print{display:none!important}}'
 +'<\/style><\/head><body>'
 
 // ==================== الصفحة ١ ====================
