@@ -9686,6 +9686,48 @@ function kitFilterView(key){
 // ══════════════════════════════════════
 // PRINT CONTRACT
 // ══════════════════════════════════════
+function tafqeet(num){
+  if(!num||num===0)return'صفر دينار كويتي';
+  const ones=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+  const tens=['','عشرة','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
+  const hundreds=['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+  function threeDigits(n){
+    if(n===0)return'';
+    let r='';
+    const h=Math.floor(n/100),rem=n%100;
+    if(h>0)r=hundreds[h];
+    if(rem>0){
+      if(r)r+=' و';
+      if(rem<20)r+=ones[rem];
+      else{const t=Math.floor(rem/10),o=rem%10;if(o>0)r+=ones[o]+' و';r+=tens[t];}
+    }
+    return r;
+  }
+  const amt=Math.round(num*1000)/1000;
+  const dinars=Math.floor(amt);
+  const fils=Math.round((amt-dinars)*1000);
+  let parts=[];
+  if(dinars>0){
+    if(dinars===1)parts.push('دينار كويتي واحد');
+    else if(dinars===2)parts.push('ديناران كويتيان');
+    else{
+      const m=Math.floor(dinars/1000000),rem1=dinars%1000000;
+      const th=Math.floor(rem1/1000),rem2=rem1%1000;
+      let segs=[];
+      if(m>0){if(m===1)segs.push('مليون');else if(m===2)segs.push('مليونان');else segs.push(threeDigits(m)+' ملايين');}
+      if(th>0){if(th===1)segs.push('ألف');else if(th===2)segs.push('ألفان');else if(th>=3&&th<=10)segs.push(threeDigits(th)+' آلاف');else segs.push(threeDigits(th)+' ألف');}
+      if(rem2>0)segs.push(threeDigits(rem2));
+      parts.push(segs.join(' و')+' دينار كويتي');
+    }
+  }
+  if(fils>0){
+    if(fils===1)parts.push('فلس واحد');
+    else if(fils===2)parts.push('فلسان');
+    else parts.push(threeDigits(fils)+' فلس');
+  }
+  if(parts.length===0)return'صفر دينار كويتي';
+  return parts.join(' و')+' فقط لا غير';
+}
 async function printContract(id){
   const c=clients.find(x=>x.id===id);if(!c)return;
   const w=window.open('','_blank');
@@ -9831,7 +9873,7 @@ async function printContract(id){
 
 +'<div class="sec"><div class="sec-h">قيمة العقد<\/div>'
 +'<div class="val-box"><div class="val-label">القيمة الإجمالية<\/div><div><span class="val-num">'+contract.toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3})+'<\/span> <span class="val-unit">د.ك<\/span><\/div><\/div>'
-+'<div class="val-words">المبلغ كتابةً: ........................................................................................<\/div>'
++'<div class="val-words">المبلغ كتابةً: <b>'+tafqeet(contract)+'<\/b><\/div>'
 +'<\/div>'
 
 +miniSigs
