@@ -9691,7 +9691,7 @@ async function printContract(id){
   // فتح النافذة فوراً قبل أي await عشان التلفون ما يبلوكها
   const w=window.open('','_blank');
   if(!w){toast('⚠️ المتصفح منع فتح النافذة — فعّل السماح بالنوافذ المنبثقة');return;}
-  w.document.write('<html dir="rtl"><head><meta charset="UTF-8"><title>جاري تحميل العقد...<\/title><\/head><body style="font-family:Tajawal,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#0f4c9f;font-size:18px">⏳ جاري تحميل بيانات العقد...<\/body><\/html>');
+  w.document.write('<html dir="rtl"><head><meta charset="UTF-8"><title>جاري تحميل العقد...<\/title><\/head><body style="font-family:Tajawal,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#4a9d6b;font-size:18px">⏳ جاري تحميل بيانات العقد...<\/body><\/html>');
   const totalPaid=(c.payments||[]).reduce((a,pm)=>a+(+pm.amount||0),0);
   const contract=+(c.contract||0);
   const remaining=contract-totalPaid;
@@ -9713,21 +9713,21 @@ async function printContract(id){
 '.letterhead-space{height:120px;text-align:center;color:#ccc;font-size:11px;position:absolute;top:20px;left:50px;right:50px;border-bottom:1px dashed #ddd;display:flex;align-items:center;justify-content:center}'+
 '.contract-no{text-align:left;font-size:11px;color:#666;margin-bottom:20px}'+
 '.contract-no b{color:#1a1a1a}'+
-'.c-title{text-align:center;font-family:"Cairo",serif;font-size:20px;font-weight:900;color:#0f4c9f;margin-bottom:6px}'+
+'.c-title{text-align:center;font-family:"Cairo",serif;font-size:20px;font-weight:900;color:#4a9d6b;margin-bottom:6px}'+
 '.c-subtitle{text-align:center;font-size:12px;color:#666;margin-bottom:25px}'+
 '.sec{margin-bottom:18px}'+
-'.sec-t{font-family:"Cairo",serif;font-size:13px;font-weight:800;color:#0f4c9f;padding:8px 14px;background:#f0f6ff;border-right:4px solid #0f4c9f;border-radius:0 6px 6px 0;margin-bottom:0}'+
+'.sec-t{font-family:"Cairo",serif;font-size:13px;font-weight:800;color:#4a9d6b;padding:8px 14px;background:#e8f5ed;border-right:4px solid #4a9d6b;border-radius:0 6px 6px 0;margin-bottom:0}'+
 'table{width:100%;border-collapse:collapse}'+
 'th,td{padding:9px 12px;text-align:right;border:1px solid #dde5f0;font-size:12.5px}'+
-'th{background:#f7f9fc;font-weight:700;color:#0a1f3d;width:22%;font-family:"Cairo",serif;font-size:11px}'+
+'th{background:#e8f5ed;font-weight:700;color:#4a9d6b;width:22%;font-family:"Cairo",serif;font-size:11px}'+
 'td{color:#1a1a1a;font-weight:500}'+
-'.pay-table th{background:#f0f6ff;text-align:center;width:auto}'+
+'.pay-table th{background:#e8f5ed;text-align:center;width:auto}'+
 '.pay-table td{text-align:center}'+
 '.terms{padding:14px 18px;font-size:12px;line-height:2.2;color:#333}'+
 '.terms ol{padding-right:20px;margin:0}'+
 '.terms li{margin-bottom:4px}'+
 '.terms-placeholder{padding:30px;text-align:center;color:#999;font-size:13px;border:2px dashed #ddd;border-radius:8px;margin:14px 18px}'+
-'.sigs{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;padding-top:25px;border-top:2px solid #0f4c9f}'+
+'.sigs{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;padding-top:25px;border-top:2px solid #4a9d6b}'+
 '.sig-box{text-align:center}'+
 '.sig-name{font-family:"Cairo",serif;font-size:12px;font-weight:700;color:#0a1f3d;margin-bottom:4px}'+
 '.sig-role{font-size:10.5px;color:#888;margin-bottom:12px}'+
@@ -9747,11 +9747,11 @@ async function printContract(id){
 // ═══ أولاً: بيانات الأطراف ═══
 '<div class="sec"><div class="sec-t">أولاً: بيانات الأطراف<\/div>'+
 '<table>'+
-'<tr><th colspan="4" style="background:#e8f0ff;text-align:center;font-size:11px;color:#0f4c9f">الطرف الأول — المُورِّد<\/th><\/tr>'+
+'<tr><th colspan="4" style="background:#e8f5ed;text-align:center;font-size:11px;color:#4a9d6b">الطرف الأول — المُورِّد<\/th><\/tr>'+
 '<tr><th>اسم الشركة<\/th><td colspan="3"><b>شركة مطابخ العيسى للتجهيزات الداخلية<\/b><\/td><\/tr>'+
 '<tr><th>السجل التجاري<\/th><td>........................<\/td><th>الهاتف<\/th><td dir="ltr">........................<\/td><\/tr>'+
 '<tr><th>العنوان<\/th><td colspan="3">دولة الكويت<\/td><\/tr>'+
-'<tr><th colspan="4" style="background:#e8f0ff;text-align:center;font-size:11px;color:#0f4c9f">الطرف الثاني — العميل<\/th><\/tr>'+
+'<tr><th colspan="4" style="background:#e8f5ed;text-align:center;font-size:11px;color:#4a9d6b">الطرف الثاني — العميل<\/th><\/tr>'+
 '<tr><th>اسم العميل<\/th><td><b>'+c.name+'<\/b><\/td><th>الرقم المدني<\/th><td dir="ltr"><b>'+(c.civilId||'........................')+'<\/b><\/td><\/tr>'+
 '<tr><th>رقم الهاتف<\/th><td dir="ltr">'+c.phone+'<\/td><th>الهاتف البديل<\/th><td dir="ltr">'+(c.phone2||'—')+'<\/td><\/tr>'+
 '<tr><th>المنطقة<\/th><td>'+(c.city||'—')+'<\/td><th>واتساب<\/th><td dir="ltr">'+(c.whatsapp||'—')+'<\/td><\/tr>'+
@@ -9769,7 +9769,7 @@ async function printContract(id){
 // ═══ ثالثاً: قيمة العقد ═══
 '<div class="sec"><div class="sec-t">ثالثاً: قيمة العقد<\/div>'+
 '<table>'+
-'<tr><th>القيمة الإجمالية<\/th><td colspan="3" style="font-size:16px;font-weight:800;color:#0f4c9f">'+contract.toFixed(3)+' د.ك<\/td><\/tr>'+
+'<tr><th>القيمة الإجمالية<\/th><td colspan="3" style="font-size:16px;font-weight:800;color:#4a9d6b">'+contract.toFixed(3)+' د.ك<\/td><\/tr>'+
 '<tr><th>المبلغ كتابة<\/th><td colspan="3" style="color:#666">........................................................................................<\/td><\/tr>'+
 '<\/table><\/div>'+
 // ═══ رابعاً: جدول الدفعات ═══
@@ -9812,14 +9812,14 @@ async function printContract(id){
 '<\/div>'+
 // المرفقات
 '<div style="margin-top:25px;padding:12px 18px;background:#f7f9fc;border-radius:8px;font-size:11.5px;color:#666">'+
-'<b style="color:#0f4c9f">المرفقات:<\/b> '+kits.map(function(k,i){return 'مرفق ('+(i+1)+') — اعتماد '+(k.kitchen_name||'مطبخ '+(i+1));}).join(' &nbsp;|&nbsp; ')+
+'<b style="color:#4a9d6b">المرفقات:<\/b> '+kits.map(function(k,i){return 'مرفق ('+(i+1)+') — اعتماد '+(k.kitchen_name||'مطبخ '+(i+1));}).join(' &nbsp;|&nbsp; ')+
 '<\/div>'+
 '<div class="footer"><div>SLKR — Follow Up System<\/div><div>'+today+'<\/div><\/div>'+
 '<\/div>'+
 // ═══ صفحات الاعتمادات (مرفقات) ═══
 // تُطبع من زر الاعتماد المخصص لكل مطبخ
 '<div class="no-print" style="text-align:center;padding:20px">'+
-'<button onclick="window.print()" style="padding:12px 36px;background:linear-gradient(135deg,#0f4c9f,#083a7f);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:Tajawal,sans-serif;box-shadow:0 6px 20px rgba(15,76,159,.3)">🖨️ طباعة العقد<\/button>'+
+'<button onclick="window.print()" style="padding:12px 36px;background:linear-gradient(135deg,#4a9d6b,#3a8559);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:Tajawal,sans-serif;box-shadow:0 6px 20px rgba(74,157,107,.3)">🖨️ طباعة العقد<\/button>'+
 '<p style="margin-top:10px;font-size:12px;color:#999">الاعتمادات التفصيلية تُطبع بشكل منفصل من صفحة اعتماد كل مطبخ<\/p>'+
 '<\/div>'+
 '<\/body><\/html>');w.document.close();
