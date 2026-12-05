@@ -1,0 +1,5 @@
+# Customer data files are never stored in this repo
+import_data.json
+kitchens_import.json
+*.xlsx
+*.csv
